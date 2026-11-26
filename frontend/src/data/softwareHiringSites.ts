@@ -22,6 +22,24 @@ export const NO_CANADA_SWE_MATCH_AUDITS: Record<string, { source: string; label:
 
 // A source establishes a recruiting location, not an exhaustive office list or a current vacancy.
 export const SOFTWARE_HIRING_SITES: Record<string, SoftwareHiringEvidence[]> = {
+  Genesys: [{
+    locations: [{ city: "Toronto", country: "Canada" }],
+    source: "https://genesys.wd1.myworkdayjobs.com/2_Genesys_Jobs/job/Toronto-Canada/Intern_JR113162",
+    description: "Toronto software co-op JR113162 recruits for cloud product development, API/data services and test automation.",
+    checked: "2026-11-26",
+  }],
+  Tecsys: [{
+    locations: [{ city: "Montreal", country: "Canada" }],
+    source: "https://apply.workable.com/tecsys/j/B6D2B7128A",
+    description: "Montreal hybrid developer internship B6D2B7128A for internal automation tooling. The Tecsys careers board also lists Montreal product engineering jobs.",
+    checked: "2026-11-26",
+  }],
+  "Dawson Partners": [{
+    locations: [{ city: "Toronto", country: "Canada" }],
+    source: "https://dawsonpartners.bamboohr.com/careers/57",
+    description: "Summer 2027 Software Developer Intern with the Toronto Technology & Data team, building production software for investment workflows.",
+    checked: "2026-11-26",
+  }],
   Disney: [{
     locations: [
       { city: "Vancouver", country: "Canada" },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMPANY_CATALOG } from "./catalog";
+import { SOFTWARE_HIRING_SITES } from "./softwareHiringSites";
 import { internHiringStatus } from "../lib/internHiring";
 
 describe("company catalog integrity", () => {
@@ -40,6 +41,17 @@ describe("company catalog integrity", () => {
     for (const company of COMPANY_CATALOG) {
       if (company.internship_evidence) expect(company.internship_evidence).toMatch(/^https:\/\//);
     }
+  });
+
+  it.each([
+    ["Genesys", "A", "Toronto", "documented"],
+    ["Tecsys", "B", "Montreal", "regular"],
+    ["Dawson Partners", "B", "Toronto", "documented"],
+  ])("catalogs %s with a tier and a separately sourced Canadian software hiring city", (name, tier, city, status) => {
+    const company = COMPANY_CATALOG.find(item => item.name === name)!;
+    expect(company.tier).toBe(tier);
+    expect(internHiringStatus(company)).toBe(status);
+    expect(SOFTWARE_HIRING_SITES[name].flatMap(item => item.locations)).toEqual([{ city, country: "Canada" }]);
   });
 
   it("uses secure matching career and default links for added companies", () => {

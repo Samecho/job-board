@@ -7,6 +7,9 @@ export interface VerifiedOffices {
 }
 
 export const VERIFIED_OFFICES: Record<string, VerifiedOffices> = {
+  "Dawson Partners": { locations: "Canada: Toronto", source: "https://dawsonpartners.com/contact", checked: "2026-11-26" },
+  "Genesys": { locations: "Canada: Toronto", source: "https://www.genesys.com/company/newsroom/announcements/genesys-deepens-investment-in-canada-with-new-downtown-toronto-office", checked: "2026-11-26" },
+  "Tecsys": { locations: "Canada: Montreal, Laval", source: "https://www.tecsys.com/en-ca/contact-us", checked: "2026-11-26" },
   "ABB": { locations: "Canada: Montreal, Dorval, Pointe-Claire, Saint-Remi, Saint-Jean-sur-Richelieu, Edmonton", source: "https://tnb.ca.abb.com/en/madeincanada/", checked: "2026-11-16" },
   "Ada": { locations: "Canada: Toronto", source: "https://www.ada.cx/careers/", checked: "2026-11-16" },
   "Adobe": { locations: "Canada: Ottawa, Toronto", source: "https://www.adobe.com/about-adobe/contact/offices.html", checked: "2026-11-16" },

@@ -7922,5 +7922,47 @@ export const COMPANY_CATALOG: CompanyCatalogItem[] = [
       "NASA JPL"
     ],
     "internship_evidence": "https://www.jpl.nasa.gov/edu/internships/apply/"
+  },
+  {
+    "id": 10027,
+    "name": "Genesys",
+    "display_name": "Genesys",
+    "domain": "genesys.com",
+    "logo_url": null,
+    "career_url": "https://www.genesys.com/company/careers",
+    "tier": "A",
+    "category": "Enterprise Software",
+    "main_locations": "",
+    "intern_friendly": false,
+    "link": "https://www.genesys.com/company/careers",
+    "internship_evidence": "https://genesys.wd1.myworkdayjobs.com/2_Genesys_Jobs/job/Toronto-Canada/Intern_JR113162"
+  },
+  {
+    "id": 10028,
+    "name": "Tecsys",
+    "display_name": "Tecsys",
+    "domain": "tecsys.com",
+    "logo_url": null,
+    "career_url": "https://www.tecsys.com/en-ca/careers",
+    "tier": "B",
+    "category": "Enterprise Software",
+    "main_locations": "",
+    "intern_friendly": true,
+    "link": "https://www.tecsys.com/en-ca/careers",
+    "internship_evidence": "https://apply.workable.com/tecsys/j/B6D2B7128A"
+  },
+  {
+    "id": 10029,
+    "name": "Dawson Partners",
+    "display_name": "Dawson Partners",
+    "domain": "dawsonpartners.com",
+    "logo_url": null,
+    "career_url": "https://dawsonpartners.com/careers",
+    "tier": "B",
+    "category": "Finance & Trading",
+    "main_locations": "",
+    "intern_friendly": false,
+    "link": "https://dawsonpartners.com/careers",
+    "internship_evidence": "https://dawsonpartners.bamboohr.com/careers/57"
   }
 ];
