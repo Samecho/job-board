@@ -7964,5 +7964,20 @@ export const COMPANY_CATALOG: CompanyCatalogItem[] = [
     "intern_friendly": false,
     "link": "https://dawsonpartners.com/careers",
     "internship_evidence": "https://dawsonpartners.bamboohr.com/careers/57"
+  },
+  {
+    "id": 10030,
+    "name": "Canadian National Railway",
+    "display_name": "Canadian National Railway (CN)",
+    "domain": "cn.ca",
+    "logo_url": null,
+    "career_url": "https://careers.cn.ca/",
+    "tier": "B",
+    "category": "Industrial & Engineering",
+    "main_locations": "",
+    "intern_friendly": true,
+    "link": "https://careers.cn.ca/",
+    "aliases": ["CN", "CN Rail"],
+    "internship_evidence": "https://careers.cn.ca/content/Early-Careers/?locale=en_US"
   }
 ];

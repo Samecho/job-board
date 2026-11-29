@@ -22,6 +22,17 @@ export const NO_CANADA_SWE_MATCH_AUDITS: Record<string, { source: string; label:
 
 // A source establishes a recruiting location, not an exhaustive office list or a current vacancy.
 export const SOFTWARE_HIRING_SITES: Record<string, SoftwareHiringEvidence[]> = {
+  "Canadian National Railway": [{
+    locations: [{ city: "Montreal", country: "Canada" }],
+    source: "https://careers.cn.ca/job/Intern-Stage-Software-Engineering-Developer-D%C3%A9veloppeur-en-g%C3%A9nie-logiciel/1616-en_US",
+    description: "Montreal Summer 2027 Software Engineering Developer internship (1616) in CN's Technology division.",
+    checked: "2026-11-29",
+  }, {
+    locations: [{ city: "Montreal", country: "Canada" }],
+    source: "https://careers.cn.ca/job/Intern-Stage-Onboard-and-Network-Developer-D%C3%A9veloppeur-de-syst%C3%A8mes-de-bord-et-de-r%C3%A9seau/1626-en_US",
+    description: "Montreal Summer 2027 Onboard and Network Developer internship (1626) covers embedded and network software.",
+    checked: "2026-11-29",
+  }],
   Genesys: [{
     locations: [{ city: "Toronto", country: "Canada" }],
     source: "https://genesys.wd1.myworkdayjobs.com/2_Genesys_Jobs/job/Toronto-Canada/Intern_JR113162",
