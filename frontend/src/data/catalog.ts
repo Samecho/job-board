@@ -8049,5 +8049,34 @@ export const COMPANY_CATALOG: CompanyCatalogItem[] = [
     "intern_friendly": false,
     "link": "https://www.patreon.com/careers",
     "internship_evidence": "https://jobs.ashbyhq.com/patreon/71f644bc-0873-4d62-a599-bd64405d6587"
+  },
+  {
+    "id": 10036,
+    "name": "Quadrillion",
+    "display_name": "Quadrillion",
+    "domain": "quadrillion.ai",
+    "logo_url": null,
+    "career_url": "https://jobs.ashbyhq.com/quadrillion-labs",
+    "tier": "B",
+    "category": "AI & ML",
+    "main_locations": "",
+    "intern_friendly": false,
+    "link": "https://jobs.ashbyhq.com/quadrillion-labs",
+    "aliases": ["Quadrillion Labs"],
+    "internship_evidence": "https://jobs.ashbyhq.com/quadrillion-labs/a4acc44c-31ce-41a0-ab44-2500487b4d05?embed=true"
+  },
+  {
+    "id": 10037,
+    "name": "Simplify",
+    "display_name": "Simplify Jobs",
+    "domain": "simplify.jobs",
+    "logo_url": null,
+    "career_url": "https://simplify.jobs/p/378b69bb-f7c3-4473-b0c9-ebefea4741e9/Software-Engineer",
+    "tier": "B",
+    "category": "Enterprise Software",
+    "main_locations": "",
+    "intern_friendly": false,
+    "link": "https://simplify.jobs/p/378b69bb-f7c3-4473-b0c9-ebefea4741e9/Software-Engineer",
+    "aliases": ["Simplify Jobs"]
   }
 ];

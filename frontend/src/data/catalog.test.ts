@@ -71,6 +71,7 @@ describe("company catalog integrity", () => {
     ["Pylon", "B+", ["San Francisco"]],
     ["Viam", "B+", ["New York"]],
     ["Patreon", "B+", ["San Francisco", "New York"]],
+    ["Quadrillion", "B", ["New York"]],
   ] as const)("catalogs %s with documented U.S. software hiring sites", (name, tier, cities) => {
     const company = COMPANY_CATALOG.find(item => item.name === name)!;
     expect(company.tier).toBe(tier);
@@ -78,5 +79,12 @@ describe("company catalog integrity", () => {
     expect(getSoftwareHiringLocations(company).map(site => site.city)).toEqual(cities);
     expect(matchesLocationFilter(company, "United States")).toBe(true);
     expect(matchesLocationFilter(company, "Canada")).toBe(false);
+  });
+
+  it("does not infer an internship program from Simplify's full-time software hiring", () => {
+    const company = COMPANY_CATALOG.find(item => item.name === "Simplify")!;
+    expect(company.tier).toBe("B");
+    expect(internHiringStatus(company)).toBe("unverified");
+    expect(getSoftwareHiringLocations(company).map(site => site.city)).toEqual(["San Francisco"]);
   });
 });

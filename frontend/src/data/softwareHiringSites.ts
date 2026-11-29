@@ -52,6 +52,18 @@ export const SOFTWARE_HIRING_SITES: Record<string, SoftwareHiringEvidence[]> = {
     description: "The Summer 2027 software engineering internship lists these two hybrid locations.",
     checked: "2026-11-29",
   }],
+  Quadrillion: [{
+    locations: [{ city: "New York", country: "United States" }],
+    source: "https://jobs.ashbyhq.com/quadrillion-labs/a4acc44c-31ce-41a0-ab44-2500487b4d05?embed=true",
+    description: "On-site Summer 2027 software engineering internship on the Qualia research platform.",
+    checked: "2026-11-29",
+  }],
+  Simplify: [{
+    locations: [{ city: "San Francisco", country: "United States" }],
+    source: "https://simplify.jobs/p/378b69bb-f7c3-4473-b0c9-ebefea4741e9/Software-Engineer",
+    description: "Hybrid full-time backend engineering for Simplify itself; this source does not document internships.",
+    checked: "2026-11-29",
+  }],
   "Canadian National Railway": [{
     locations: [{ city: "Montreal", country: "Canada" }],
     source: "https://careers.cn.ca/job/Intern-Stage-Software-Engineering-Developer-D%C3%A9veloppeur-en-g%C3%A9nie-logiciel/1616-en_US",
