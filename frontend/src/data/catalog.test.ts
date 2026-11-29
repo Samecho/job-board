@@ -64,4 +64,19 @@ describe("company catalog integrity", () => {
       expect(company.link).toBe(company.career_url);
     }
   });
+
+  it.each([
+    ["CTGT", "B", ["San Francisco"]],
+    ["Circleback", "B", ["San Francisco"]],
+    ["Pylon", "B+", ["San Francisco"]],
+    ["Viam", "B+", ["New York"]],
+    ["Patreon", "B+", ["San Francisco", "New York"]],
+  ] as const)("catalogs %s with documented U.S. software hiring sites", (name, tier, cities) => {
+    const company = COMPANY_CATALOG.find(item => item.name === name)!;
+    expect(company.tier).toBe(tier);
+    expect(internHiringStatus(company)).toBe("documented");
+    expect(getSoftwareHiringLocations(company).map(site => site.city)).toEqual(cities);
+    expect(matchesLocationFilter(company, "United States")).toBe(true);
+    expect(matchesLocationFilter(company, "Canada")).toBe(false);
+  });
 });

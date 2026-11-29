@@ -22,6 +22,36 @@ export const NO_CANADA_SWE_MATCH_AUDITS: Record<string, { source: string; label:
 
 // A source establishes a recruiting location, not an exhaustive office list or a current vacancy.
 export const SOFTWARE_HIRING_SITES: Record<string, SoftwareHiringEvidence[]> = {
+  CTGT: [{
+    locations: [{ city: "San Francisco", country: "United States" }],
+    source: "https://jobs.ashbyhq.com/ctgt/f657c2f5-125e-42b6-a68a-646bbea3d155",
+    description: "On-site software engineering internship on the AI policy and evaluation platform.",
+    checked: "2026-11-29",
+  }],
+  Circleback: [{
+    locations: [{ city: "San Francisco", country: "United States" }],
+    source: "https://jobs.ashbyhq.com/circleback/2bb6be67-d1a8-42f7-bb1b-64ee36bf613f",
+    description: "On-site software engineering internship on meeting search and automation products.",
+    checked: "2026-11-29",
+  }],
+  Pylon: [{
+    locations: [{ city: "San Francisco", country: "United States" }],
+    source: "https://jobs.ashbyhq.com/pylon-labs/fcea8b52-81f1-4b0c-b575-d7b180faec4d",
+    description: "Software engineering internship on the B2B customer support platform.",
+    checked: "2026-11-29",
+  }],
+  Viam: [{
+    locations: [{ city: "New York", country: "United States" }],
+    source: "https://job-boards.greenhouse.io/viamrobotics/jobs/6185046004",
+    description: "On-site software engineering internship for robotics and cloud platform development.",
+    checked: "2026-11-29",
+  }],
+  Patreon: [{
+    locations: [{ city: "San Francisco", country: "United States" }, { city: "New York", country: "United States" }],
+    source: "https://jobs.ashbyhq.com/patreon/71f644bc-0873-4d62-a599-bd64405d6587",
+    description: "The Summer 2027 software engineering internship lists these two hybrid locations.",
+    checked: "2026-11-29",
+  }],
   "Canadian National Railway": [{
     locations: [{ city: "Montreal", country: "Canada" }],
     source: "https://careers.cn.ca/job/Intern-Stage-Software-Engineering-Developer-D%C3%A9veloppeur-en-g%C3%A9nie-logiciel/1616-en_US",
