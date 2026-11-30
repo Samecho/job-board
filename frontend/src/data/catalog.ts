@@ -8176,5 +8176,19 @@ export const COMPANY_CATALOG: CompanyCatalogItem[] = [
     "intern_friendly": false,
     "link": "https://job-boards.greenhouse.io/ziprecruiter",
     "internship_evidence": "https://job-boards.greenhouse.io/ziprecruiter/jobs/8180455"
+  },
+  {
+    "id": 10045,
+    "name": "SingleStore",
+    "display_name": "SingleStore",
+    "domain": "singlestore.com",
+    "logo_url": null,
+    "career_url": "https://www.singlestore.com/careers/jobs/",
+    "tier": "B+",
+    "category": "Cloud, Data & DevTools",
+    "main_locations": "",
+    "intern_friendly": false,
+    "link": "https://www.singlestore.com/careers/jobs/",
+    "internship_evidence": "https://job-boards.greenhouse.io/singlestore/jobs/8154399"
   }
 ];

@@ -64,6 +64,12 @@ export const SOFTWARE_HIRING_SITES: Record<string, SoftwareHiringEvidence[]> = {
     description: "Summer software engineering internship for the hiring marketplace.",
     checked: "2026-11-30",
   }],
+  SingleStore: [{
+    locations: [{ city: "San Francisco", country: "United States" }, { city: "Seattle", country: "United States" }],
+    source: "https://job-boards.greenhouse.io/singlestore/jobs/7867732",
+    description: "Cloud platform software hiring lists San Francisco or Seattle. The 2027 Engine and Helios internships list only United States, without assigned cities.",
+    checked: "2026-11-30",
+  }],
   CTGT: [{
     locations: [{ city: "San Francisco", country: "United States" }],
     source: "https://jobs.ashbyhq.com/ctgt/f657c2f5-125e-42b6-a68a-646bbea3d155",
