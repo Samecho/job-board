@@ -22,6 +22,48 @@ export const NO_CANADA_SWE_MATCH_AUDITS: Record<string, { source: string; label:
 
 // A source establishes a recruiting location, not an exhaustive office list or a current vacancy.
 export const SOFTWARE_HIRING_SITES: Record<string, SoftwareHiringEvidence[]> = {
+  "Whatnot": [{
+    locations: [{ city: "San Francisco", country: "United States" }, { city: "New York", country: "United States" }],
+    source: "https://jobs.ashbyhq.com/whatnot/928ffdca-b316-40ce-b82b-94b570919bcd",
+    description: "Software engineering internship for the live commerce marketplace.",
+    checked: "2026-11-30",
+  }],
+  "Semgrep": [{
+    locations: [{ city: "San Francisco", country: "United States" }],
+    source: "https://jobs.ashbyhq.com/semgrep/8e64dc7f-e925-4361-86d5-b01ee518c987",
+    description: "Full-stack engineering internship for the code security product.",
+    checked: "2026-11-30",
+  }],
+  "C3 AI": [{
+    locations: [{ city: "Redwood City", country: "United States" }],
+    source: "https://job-boards.greenhouse.io/c3ascend/jobs/8739036002",
+    description: "Summer software engineering internship in the enterprise AI platform and forward-deployed teams.",
+    checked: "2026-11-30",
+  }],
+  "Simbe Robotics": [{
+    locations: [{ city: "Burlingame", country: "United States" }],
+    source: "https://jobs.lever.co/SimbeRobotics/d8e862ca-212d-4a88-af74-de400b0c6bf8",
+    description: "Software and applied computer vision internship in retail robotics.",
+    checked: "2026-11-30",
+  }],
+  "Amperity": [{
+    locations: [{ city: "Seattle", country: "United States" }],
+    source: "https://amperity.com/careers/8393990?gh_jid=8393990",
+    description: "Software development engineering internship for the customer data platform.",
+    checked: "2026-11-30",
+  }],
+  "Cyvl": [{
+    locations: [{ city: "Boston", country: "United States" }, { city: "Somerville", country: "United States" }],
+    source: "https://jobs.ashbyhq.com/cyvl/8bfc4116-b0bb-47f8-bca1-7069a37db328",
+    description: "Summer software and ML engineering internship for the infrastructure mapping platform.",
+    checked: "2026-11-30",
+  }],
+  "ZipRecruiter": [{
+    locations: [{ city: "Santa Monica", country: "United States" }],
+    source: "https://job-boards.greenhouse.io/ziprecruiter/jobs/8180455",
+    description: "Summer software engineering internship for the hiring marketplace.",
+    checked: "2026-11-30",
+  }],
   CTGT: [{
     locations: [{ city: "San Francisco", country: "United States" }],
     source: "https://jobs.ashbyhq.com/ctgt/f657c2f5-125e-42b6-a68a-646bbea3d155",

@@ -72,6 +72,13 @@ describe("company catalog integrity", () => {
     ["Viam", "B+", ["New York"]],
     ["Patreon", "B+", ["San Francisco", "New York"]],
     ["Quadrillion", "B", ["New York"]],
+    ["Whatnot", "A", ["San Francisco","New York"]],
+    ["Semgrep", "B+", ["San Francisco"]],
+    ["C3 AI", "B+", ["Redwood City"]],
+    ["Simbe Robotics", "B", ["Burlingame"]],
+    ["Amperity", "B+", ["Seattle"]],
+    ["Cyvl", "B", ["Boston","Somerville"]],
+    ["ZipRecruiter", "B+", ["Santa Monica"]],
   ] as const)("catalogs %s with documented U.S. software hiring sites", (name, tier, cities) => {
     const company = COMPANY_CATALOG.find(item => item.name === name)!;
     expect(company.tier).toBe(tier);
