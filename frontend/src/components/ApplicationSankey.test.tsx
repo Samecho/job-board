@@ -46,4 +46,14 @@ describe("ApplicationSankey", () => {
     expect(markup).toContain("Applied to Rejected: 1 applications");
     expect(markup).not.toContain('data-stage="Interview"');
   });
+
+  it("shows unknown-role updates without counting them as application rejections", () => {
+    const analytics = stats([{ application_stage: "Applied" }]);
+    analytics.unmatched_application_updates = [{ company_id: 3, company_name: "Example Employer", stage: "Rejected" }];
+    const markup = renderToStaticMarkup(<ApplicationSankey analytics={analytics} />);
+    expect(markup).toContain("Recruitment updates with unknown roles (1)");
+    expect(markup).toContain("<strong>Example Employer</strong><span>Rejected</span>");
+    expect(markup).toContain('data-stage="Pending" data-count="1"');
+    expect(markup).not.toContain('data-stage="Rejected"');
+  });
 });

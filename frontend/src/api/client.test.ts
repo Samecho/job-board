@@ -126,6 +126,23 @@ describe("resume version persistence", () => {
     expect((await api.analytics()).application_flows).toContainEqual({ source: "Interview", target: "Rejected", count: 1 });
   });
 
+  it("reports unmatched stages separately without changing application counts or flow", async () => {
+    const first = await api.createApplication({ company_id: 52, job_title: "Backend", job_description: "JD", notes: "" });
+    await api.createApplication({ company_id: 52, job_title: "Systems", job_description: "JD", notes: "" });
+    const before = await api.analytics();
+    await api.markCompanyStage(52, "Rejected");
+    const stats = await api.analytics();
+    expect(stats.unmatched_application_updates).toEqual([{ company_id: 52, company_name: "Amazon", stage: "Rejected" }]);
+    expect(stats.total_applications).toBe(before.total_applications);
+    expect(stats.applications_by_stage).toEqual(before.applications_by_stage);
+    expect(stats.application_flows).toEqual(before.application_flows);
+
+    await api.updateApplication(first.id, { application_stage: "Declined" });
+    const resolved = await api.analytics();
+    expect(resolved.unmatched_application_updates).toEqual([]);
+    expect(resolved.applications_by_stage).toMatchObject({ Declined: 1, Rejected: 1 });
+  });
+
   it("shares one PDF across applications, refines immutably, and restores assignments from backup", async () => {
     await api.updateProfile(profile);
     await api.saveAiSettings({ provider: "openai", model: "gpt-5.6-luna", api_key: "test-local" });

@@ -275,6 +275,7 @@ export interface Analytics {
   application_flow_details?: Partial<Record<"OA completed" | "OA not completed" | "Reference unavailable", number>>;
   application_flows: Array<{ source: ApplicationStage; target: ApplicationStage | "Pending" | "OA completed" | "OA not completed" | "Reference unavailable"; count: number }>;
   application_followups?: Array<{ id: number; company_name: string; job_title: string; detail: "OA completed" | "OA not completed" | "Reference unavailable" }>;
+  unmatched_application_updates?: Array<{ company_id: number; company_name: string; stage: Exclude<ApplicationStage, "Applied"> }>;
   status_counts: Record<string, number>;
   tier_counts: Record<string, number>;
   applied_tier_counts: Record<string, number>;

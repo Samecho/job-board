@@ -437,6 +437,10 @@ async function analytics(): Promise<Analytics> {
       const detail = applicationDetail(app);
       return detail ? [{ id: app.id, company_name: companyName(app.company_id), job_title: app.job_title, detail }] : [];
     }),
+    unmatched_application_updates: items.flatMap(company => {
+      const stage = company.unmatched_stage;
+      return stage && stage !== "Applied" ? [{ company_id: company.id, company_name: company.name, stage }] : [];
+    }).sort((a, b) => a.company_name.localeCompare(b.company_name)),
     status_counts: { Applied: items.filter(company => company.application_count > 0).length, "Not Applied": items.filter(company => company.application_count === 0).length },
     tier_counts,
     applied_tier_counts,

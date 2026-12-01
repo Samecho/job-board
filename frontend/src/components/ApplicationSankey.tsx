@@ -3,6 +3,7 @@ import { layoutApplicationSankey, SANKEY_COLORS, SANKEY_NODE_WIDTH } from "../li
 
 export function ApplicationSankey({ analytics }: { analytics: Analytics }) {
   const total = analytics.total_applications;
+  const unmatched = analytics.unmatched_application_updates ?? [];
   const { nodes, flows, width, height } = layoutApplicationSankey(analytics);
   return <section className="panel application-sankey">
     <div className="panel-head"><h2>Application Sankey</h2></div>
@@ -17,6 +18,11 @@ export function ApplicationSankey({ analytics }: { analytics: Analytics }) {
         </text>
       </g>)}
     </svg></div> : <p>No applications yet.</p>}
+    {unmatched.length > 0 && <section className="unmatched-application-updates" aria-labelledby="unmatched-application-updates-title">
+      <h3 id="unmatched-application-updates-title">Recruitment updates with unknown roles ({unmatched.length})</h3>
+      <p>These company-level updates are not counted in the application flow until matched to a role.</p>
+      <ul>{unmatched.map(item => <li key={item.company_id}><strong>{item.company_name}</strong><span>{item.stage}</span></li>)}</ul>
+    </section>}
     {!!analytics.application_followups?.length && <details><summary>Assessment and reference details</summary><ul>{analytics.application_followups.map(item => <li key={item.id}><strong>{item.company_name}</strong> · {item.detail} · {item.job_title}</li>)}</ul></details>}
   </section>;
 }
