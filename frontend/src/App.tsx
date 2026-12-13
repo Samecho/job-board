@@ -1,3 +1,4 @@
+import { useProfileDraft } from "./lib/useProfileDraft";
 import { OPENAI_MODELS, defaultEffort, modelInfo, priceLabel as basePriceLabel, scenarioCost as baseScenarioCost } from "./lib/aiModels";
 import type { ReasoningEffort } from "./lib/aiModels";
 import { getGenerationTasks, subscribeGeneration, dismissGeneration } from "./lib/resumeGeneration";
@@ -174,13 +175,13 @@ function AiSettingsPanel({ settings, profile, onSave }: { settings: AiSettings; 
   const models = providerOptions.find(option => option.value === form.provider)?.models || providerOptions[0].models;
   const setProvider = (provider: AiProvider) => {
     const model = providerOptions.find(option => option.value === provider)?.models[0].value || "gpt-5.6-sol";
-    setForm(current => ({ ...current, provider, model, reasoning_effort: defaultEffort(model) }));
+    setForm(current => ({ ...current, provider, model, api_key: "", reasoning_effort: defaultEffort(model) }));
     setMessage("");
   };
   const save = async () => { try { await api.saveAiSettings(form); setMessage("Saved"); await onSave(); } catch (reason) { setMessage(reason instanceof Error ? reason.message : "Save failed"); } };
   const remove = async () => { const next = await api.removeAiKey(); setForm(next); setMessage("Key removed"); await onSave(); };
   const test = async () => { setMessage("Testing..."); try { await api.testAiConnection(form); setMessage("Connection OK"); } catch (reason) { setMessage(reason instanceof Error ? reason.message : "Test failed"); } };
-  return <section className="content-panel ai-settings"><div className="toolbar"><div><span className="eyebrow">AI settings</span><h2>Resume generation provider</h2></div><div className="resume-actions"><button className="button ghost" onClick={test}>Test Connection</button><button className="button primary" onClick={save}>Save</button><button className="button ghost" onClick={remove}>Remove Key</button></div></div><div className="profile-grid"><label>Provider<select value={form.provider} onChange={event => setProvider(event.target.value as AiProvider)}>{providerOptions.map(provider => <option key={provider.value} value={provider.value}>{provider.label}</option>)}</select></label><label>Model<select value={form.model} onChange={event => setForm(current => ({ ...current, model: event.target.value, reasoning_effort: defaultEffort(event.target.value) }))}>{!models.some(model => model.value === form.model) && <option value={form.model}>{form.model} (unsupported; choose a listed model)</option>}{models.map(model => <option key={model.value} value={model.value}>{form.provider === "openai" ? priceLabel(modelInfo(model.value)!, modelInfo(model.value)!.efforts.includes(form.reasoning_effort!) ? form.reasoning_effort : defaultEffort(model.value), estimatedInput) : model.label}</option>)}</select></label>{form.provider === "openai" && <label>Reasoning<select value={form.reasoning_effort ?? defaultEffort(form.model)} onChange={event => setForm(current => ({ ...current, reasoning_effort: event.target.value as ReasoningEffort }))}>{modelInfo(form.model)?.efforts.map(effort => <option key={effort} value={effort}>{effort} (est. ${scenarioCost(modelInfo(form.model)!, effort, estimatedInput).toFixed(4)})</option>)}</select></label>}<label className="ai-key-field">API Key<input type="password" value={form.api_key} onChange={event => setForm(current => ({ ...current, api_key: event.target.value }))} autoComplete="off" /></label>{message && <p className="inline-error ai-settings-message">{message}</p>}</div></section>;
+  return <section className="content-panel ai-settings"><div className="toolbar"><div><span className="eyebrow">AI settings</span><h2>Resume generation provider</h2></div><div className="resume-actions"><button className="button ghost" onClick={test}>Test Connection</button><button className="button primary" onClick={save}>Save</button><button className="button ghost" onClick={remove}>Remove Key</button></div></div><div className="profile-grid"><label>Provider<select value={form.provider} onChange={event => setProvider(event.target.value as AiProvider)}>{providerOptions.map(provider => <option key={provider.value} value={provider.value}>{provider.label}</option>)}</select></label><label>Model<select value={form.model} onChange={event => setForm(current => ({ ...current, model: event.target.value, reasoning_effort: defaultEffort(event.target.value) }))}>{!models.some(model => model.value === form.model) && <option value={form.model}>{form.model} (unsupported; choose a listed model)</option>}{models.map(model => <option key={model.value} value={model.value}>{form.provider === "openai" ? priceLabel(modelInfo(model.value)!, modelInfo(model.value)!.efforts.includes(form.reasoning_effort!) ? form.reasoning_effort : defaultEffort(model.value), estimatedInput) : model.label}</option>)}</select></label>{form.provider === "openai" && <label>Reasoning<select value={form.reasoning_effort ?? defaultEffort(form.model)} onChange={event => setForm(current => ({ ...current, reasoning_effort: event.target.value as ReasoningEffort }))}>{modelInfo(form.model)?.efforts.map(effort => <option key={effort} value={effort}>{effort} (est. ${scenarioCost(modelInfo(form.model)!, effort, estimatedInput).toFixed(4)})</option>)}</select></label>}<label className="ai-key-field">API Key<input type="password" value={form.api_key} onChange={event => setForm(current => ({ ...current, api_key: event.target.value }))} autoComplete="off" /></label>{message && <p role="status" className={/^(Saved|Key removed|Connection OK)/.test(message) ? "helper-text" : "inline-error ai-settings-message"}>{message}</p>}</div></section>;
 }
 
 function ResumePage({ profile, settings, resumes, onProfileSave, onSettingsChanged, onDelete, onExport, onImport }: {
@@ -193,28 +194,17 @@ function ResumePage({ profile, settings, resumes, onProfileSave, onSettingsChang
   onExport: () => Promise<void>;
   onImport: (file: File) => Promise<void>;
 }) {
-  const [form, setForm] = useState<ResumeProfileUpdate>(() => {
-    const { id: _id, updated_at: _updated, ...values } = profile;
-    return values as ResumeProfileUpdate;
-  });
-  const [savedAt, setSavedAt] = useState("");
+  const { form, change, status, requestSave, flush } = useProfileDraft(profile, onProfileSave);
   const importRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const { id: _id, updated_at: _updated, ...values } = profile;
-    setForm(values as ResumeProfileUpdate);
-  }, [profile.id, profile.updated_at]);
-  useEffect(() => {
-    const timer = window.setTimeout(async () => { await onProfileSave(form); setSavedAt(new Date().toLocaleTimeString()); }, 600);
-    return () => window.clearTimeout(timer);
-  }, [form]);
   return <div className="resume-page"><AiSettingsPanel settings={settings} profile={form} onSave={onSettingsChanged} />
-    <section className="content-panel"><div className="toolbar"><div><span className="eyebrow">Base information {savedAt && `· Autosaved ${savedAt}`}</span><h2>Resume profile</h2><p className="helper-text">Your master profile. Changes save automatically.</p></div><div className="resume-actions"><button className="button ghost" onClick={onExport}><Download size={14} /> Export Everything</button><button className="button ghost" onClick={() => importRef.current?.click()}><Upload size={14} /> Import Backup</button><input ref={importRef} hidden type="file" accept=".zip" onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) onImport(file); }} /></div></div>
-      <ProfileEditor value={form} onChange={setForm} />
+    <section className="content-panel"><div className="toolbar"><div><span className="eyebrow"><button type="button" role="status" onClick={requestSave}>{status}</button></span><h2>Resume profile</h2><p className="helper-text">Your master profile. Changes save automatically.</p></div><div className="resume-actions"><button className="button ghost" onClick={() => { void flush().then(onExport).catch(() => alert("Could not save and export your profile.")); }}><Download size={14} /> Export Everything</button><button className="button ghost" onClick={() => importRef.current?.click()}><Upload size={14} /> Import Backup</button><input ref={importRef} hidden type="file" accept=".zip" onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void flush().then(() => onImport(file)).catch(() => alert("Could not save profile.")); }} /></div></div>
+      <ProfileEditor value={form} onChange={change} />
     </section><section className="content-panel"><div className="toolbar"><div><span className="eyebrow">{resumes.length} versions</span><h2>Saved resumes</h2></div></div>{resumes.length ? <div className="saved-resume-list">{resumes.map(resume => <article key={resume.id}><div><strong>{resume.resume_name}</strong><span>{resume.company_name} · {resume.job_title || "No job title"} · {new Date(resume.created_at).toLocaleString()}</span>{resume.source === "uploaded" ? <span>Uploaded PDF · Open the company Resume dialog to preview or download.</span> : <details><summary>View structured JSON</summary><pre>{JSON.stringify(resume.structured_resume, null, 2)}</pre></details>}</div><div><button className="delete" onClick={() => onDelete(resume)}>Delete</button></div></article>)}</div> : <p className="empty-copy">No resume versions yet. Open Resume from a company to generate one, or attach an existing PDF in Console.</p>}</section></div>;
 }
 
 export default function App() {
   const [page, setPage] = useState<Page>("overview");
+  const [profileRevision, setProfileRevision] = useState(0);
   const overviewFilters = useOverviewFilters();
   const generationTasks = useSyncExternalStore(subscribeGeneration, getGenerationTasks);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -258,11 +248,12 @@ export default function App() {
     {page === "overview" && <Overview filters={overviewFilters} companies={companies} applications={applications} onUpdate={updateCompany} onEdit={setEditing} onResume={setResumeCompany} onQuickApply={quickApply} />}
     {page === "analytics" && <AnalyticsPage analytics={analytics} />}
     {page === "console" && <JsonConsole onSaved={load} />}
-    {page === "resume" && <ResumePage profile={profile} settings={settings} resumes={resumes} onProfileSave={async data => setProfile(await api.updateProfile(data))} onSettingsChanged={load} onDelete={async resume => { if (confirm(`Delete ${resume.resume_name}?`)) { await api.deleteResume(resume.id); await load(); } }} onExport={async () => downloadBlob(await api.exportBackup(), `InternRadar-backup-${new Date().toISOString().slice(0, 10)}.zip`)} onImport={async file => { try {
+    {page === "resume" && <ResumePage key={profileRevision} profile={profile} settings={settings} resumes={resumes} onProfileSave={async data => setProfile(await api.updateProfile(data))} onSettingsChanged={load} onDelete={async resume => { if (confirm(`Delete ${resume.resume_name}?`)) { await api.deleteResume(resume.id); await load(); } }} onExport={async () => downloadBlob(await api.exportBackup(), `InternRadar-backup-${new Date().toISOString().slice(0, 10)}.zip`)} onImport={async file => { try {
         const plan = await api.prepareBackup(file);
         if (!confirm(`Replace local data (${applications.length} applications, ${resumes.length} resumes) with ${plan.applications} applications and ${plan.resumes} resumes? A safety copy will download first. Your AI key stays on this device.`)) return;
         downloadBlob(await api.exportBackup(), "InternRadar-before-restore-" + Date.now() + ".zip");
         await plan.restore();
+        setProfileRevision(n => n + 1);
         await load();
       } catch (reason) { alert(reason instanceof Error ? reason.message : "Restore failed."); } }} />}</main>{editing && <CompanyModal company={editing} onClose={() => setEditing(null)} onSave={data => updateCompany(editing, data)} />}{resumeCompany && <ResumeModal company={resumeCompany} features={features} onClose={() => setResumeCompany(null)} onSaved={load} />}</div>;
 }
