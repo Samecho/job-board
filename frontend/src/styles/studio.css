@@ -1,0 +1,24 @@
+.studio { max-width:1240px }
+.studio .profile-jump { position:sticky; top:0; background:var(--paper); border-radius:12px; padding:12px 22px; gap:8px; z-index:2 }
+.profile-jump select { padding:8px; border:1px solid var(--line); background:var(--paper); border-radius:8px; color:var(--ink); font:inherit }
+.profile-jump [role=status] { display:flex; align-items:center; gap:5px; font-size:13px; color:var(--teal) }
+.studio .profile-editor-section { scroll-margin-top:76px }
+.studio .profile-editor-section:focus { outline:none }
+.studio .profile-editor-section:focus h3 { color:var(--accent) }
+.studio .profile-editor :is(input,textarea):focus { outline:2px solid var(--accent); outline-offset:1px }
+.studio .profile-editor :is(input,textarea) { font-size:14px }
+.studio .profile-editor :is(.profile-field,.profile-add,.profile-remove,.profile-section-heading p) { font-size:13px }
+.studio .profile-editor h3 { font-size:17px }
+.studio .library-item { padding:18px 20px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.library-item>div:first-child { flex:1 1 310px; min-width:0 }
+.library-item strong { font-size:15px }
+.library-item p,.library-item details { margin:4px 0 0; font-size:13px; color:var(--muted) }
+.library-item pre { white-space:pre-wrap; max-height:220px; overflow:auto; padding:12px; background:var(--soft) }
+.library-item summary { cursor:pointer; color:var(--accent) }
+.library-item .icon-button { color:var(--danger) }
+@media(max-width:680px) {
+  .studio .profile-jump,.studio .library-item { padding:12px }
+  .profile-jump [role=status] { font-size:12px }
+  .profile-jump select { font-size:13px; max-width:47% }
+  .studio .library-item button.button { padding-inline:9px }
+}

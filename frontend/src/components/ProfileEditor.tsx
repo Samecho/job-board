@@ -15,7 +15,7 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
 
 function Section({ title, description, children, action }: { title: string; description: string; children: ReactNode; action?: ReactNode }) {
   const id = useId();
-  return <section className="profile-editor-section" aria-labelledby={id}>
+  return <section tabIndex={-1} className="profile-editor-section" aria-labelledby={id}>
     <div className="profile-section-heading"><div><h3 id={id}>{title}</h3><p>{description}</p></div>{action}</div>
     <div className="profile-entry-list">{children}</div>
   </section>;

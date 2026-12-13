@@ -2,7 +2,7 @@ import { Companies } from "./components/Companies";
 import { Building2, BriefcaseBusiness, Plus, Database, Settings2, SquareTerminal, CheckCircle2 } from "lucide-react";
 import { CompanyPicker, type OpenCompany } from "./components/Workspace";
 import { Applications, allRoles } from "./components/Applications";
-import { useProfileDraft } from "./lib/useProfileDraft";
+import { ResumeStudio } from "./components/ResumeStudio";
 import { getGenerationTasks, subscribeGeneration, dismissGeneration } from "./lib/resumeGeneration";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -13,7 +13,6 @@ import { api } from "./api/client";
 import { CompanyModal } from "./components/CompanyModal";
 import { ApplicationSankey } from "./components/ApplicationSankey";
 import { Logo } from "./components/Logo";
-import { ProfileEditor } from "./components/ProfileEditor";
 import { ResumeModal } from "./components/ResumeModal";
 import { JsonConsole } from "./components/JsonConsole";
 import { Settings } from "./components/Settings";
@@ -33,19 +32,6 @@ function AnalyticsPage({ analytics }: { analytics: Analytics }) {
   const cards = [["Total companies", analytics.total_companies], ["Applied companies", analytics.applied_count], ["Applications", analytics.total_applications], ["Resume versions", analytics.saved_resume_count], ["Companies with resumes", analytics.companies_with_resumes]];
   const appliedByTier = (tier: string) => analytics.applied_tier_counts[tier] || 0;
   return <><div className="summary-grid personal-summary">{cards.map(([label, value]) => <div className="summary-card" key={label}><div><span>{label}</span><strong>{value}</strong></div></div>)}</div><div className="analytics-layout"><section className="panel"><div className="panel-head"><h2>Applied companies by tier</h2></div><div className="tier-stats">{tierOrder.map(tier => <div key={tier}><span className={`tier tier-${tier}`}>{tier}</span><strong>{appliedByTier(tier)}</strong><small>applied companies</small></div>)}</div></section><section className="panel"><div className="panel-head"><h2>Companies by tier</h2></div><div className="tier-stats">{tierOrder.map(tier => <div key={tier}><span className={`tier tier-${tier}`}>{tier}</span><strong>{analytics.tier_counts[tier] || 0}</strong><small>companies</small></div>)}</div></section><ApplicationSankey analytics={analytics} /></div></>;
-}
-
-function ResumePage({ profile, resumes, onProfileSave, onDelete }: {
-  profile: ResumeProfile;
-  resumes: GeneratedResume[];
-  onProfileSave: (profile: ResumeProfileUpdate) => Promise<void>;
-  onDelete: (resume: GeneratedResume) => Promise<void>;
-}) {
-  const { form, change, status, requestSave, flush } = useProfileDraft(profile, onProfileSave);
-  return <div className="resume-page">
-    <section className="content-panel"><div className="toolbar"><h2>Resume profile</h2><button type="button" onClick={requestSave}>{status}</button></div>
-      <ProfileEditor value={form} onChange={change} />
-    </section><section className="content-panel"><div className="toolbar"><div><span className="eyebrow">{resumes.length} versions</span><h2>Saved resumes</h2></div></div>{resumes.length ? <div className="saved-resume-list">{resumes.map(resume => <article key={resume.id}><div><strong>{resume.resume_name}</strong><span>{resume.company_name} · {resume.job_title || "No job title"} · {new Date(resume.created_at).toLocaleString()}</span>{resume.source === "uploaded" ? <span>Uploaded PDF · Open the company Resume dialog to preview or download.</span> : <details><summary>View structured JSON</summary><pre>{JSON.stringify(resume.structured_resume, null, 2)}</pre></details>}</div><div><button className="delete" onClick={() => onDelete(resume)}>Delete</button></div></article>)}</div> : <p className="empty-copy">No resume versions yet. Open Resume from a company to generate one, or attach an existing PDF in Console.</p>}</section></div>;
 }
 
 export default function App() {
@@ -138,7 +124,7 @@ export default function App() {
     {page === "overview" && <Companies companies={companies} apps={applications} update={updateCompany} edit={setEditing} open={open}/>}
     {page === "analytics" && <AnalyticsPage analytics={analytics} />}
     {page === "console" && <JsonConsole onSaved={load} />}
-    {page === "resume" && <ResumePage profile={profile} resumes={resumes} onProfileSave={async data => setProfile(await api.updateProfile(data))} onDelete={async resume => { if (confirm(`Delete ${resume.resume_name}?`)) { await api.deleteResume(resume.id); await load(); } }} />}</main>
+    {page === "resume" && <ResumeStudio profile={profile} resumes={resumes} apps={applications} companies={companies} open={open} refresh={load} save={async data => setProfile(await api.updateProfile(data))} />}</main>
     {picker && <CompanyPicker companies={companies} open={open} close={()=>setPicker(false)}/>}
     {editing && <CompanyModal company={editing} onClose={() => setEditing(null)} onSave={data => updateCompany(editing, data)} />}{resumeCompany && <ResumeModal {...options} company={resumeCompany} features={features} onClose={() => setResumeCompany(null)} onSaved={load} />}</div>;
 }
