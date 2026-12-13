@@ -36,6 +36,8 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
   const [targetIds, setTargetIds] = useState<number[]>([]);
   const [form, setForm] = useState(() => applicationForm());
   const [section, setSection] = useState(showResumes ? "resumes" : "application");
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => { tabs.current?.closest("dialog")?.scrollTo({top:0}); },[section, selectedId]);
   const [feedback, setFeedback] = useState("");
   const pdfInput = useRef<HTMLInputElement>(null);
   const firstLoad = useRef(true);
@@ -215,11 +217,12 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
   return <>
     <Dialog label={company.name + " applications and resumes"} close={close} className="workspace-dialog">
       <section className="modal resume-modal company-resume-modal" onMouseDown={event => event.stopPropagation()} aria-label={company.name + " applications and resumes"}>
-        <div className="modal-head"><div><span className="eyebrow">Applications & resumes</span><h2>{company.name}</h2></div><button className="icon-button" aria-label="Close" onClick={close}><X size={20} /></button></div>
-        <div className="editor-tabs">
+        <div className="modal-head"><div><span className="eyebrow">Applications & resumes</span><h2>{company.name}</h2></div></div>
+        <div className="editor-tabs" ref={tabs}>
           <button aria-pressed={section === "application"} onClick={() => setSection("application")}>Application</button>
           <button aria-pressed={section === "resumes"} onClick={() => setSection("resumes")}>Resumes ({versions.length})</button>
           {feedback && !dirty && <span role="status">{feedback}</span>}
+          <button className="tab-close" aria-label="Close" onClick={close}><X size={18}/></button>
         </div>
         {error && <p className="inline-error" role="alert">{error}</p>}
         <div className="resume-workspace" data-section={section}>
@@ -236,7 +239,7 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
                 {visibleApps.map(app => {
                   const assigned = versions.find(version => version.id === app.assigned_resume_version_id);
                   return <article className={"company-application-row" + (selectedId === app.id ? " active" : "")} key={app.id}>
-                    <input type="checkbox" aria-label={"Select " + (app.job_title || "Untitled role")} checked={targets.includes(app.id)} disabled={locked} onChange={event => setTargetIds(current => event.target.checked ? [...current, app.id] : current.filter(id => id !== app.id))} />
+                    {section==="resumes" && <input type="checkbox" aria-label={"Select " + (app.job_title || "Untitled role")} checked={targets.includes(app.id)} disabled={locked} onChange={event => setTargetIds(current => event.target.checked ? [...current, app.id] : current.filter(id => id !== app.id))} />}
                     <button className="application-detail-button" disabled={locked} onClick={() => { if (selectedId !== app.id && canLeave()) { setSelectedId(app.id); setFeedback(""); setError(""); } }}>
                       <strong>{app.job_title || "Untitled role"}</strong><small>{stageOf(app)}</small>
                       <span>{assigned ? versionLabel(assigned) : app.assigned_resume_version_id ? "Previously assigned resume" : "No resume assigned"}</span>
@@ -245,7 +248,7 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
                 })}
                 {!visibleApps.length && <p className="empty-copy">No applications yet.</p>}
               </div>
-              <small>{targets.length} selected for generation or assignment</small>
+              {section==="resumes" && <small>{targets.length ? targets.length+" selected for generation or assignment" : "Check roles to share a resume"}</small>}
             </section>
             {section === "application" && <details className="application-editor" open>
               <summary>{selected ? "Edit application" : "New application"}</summary>

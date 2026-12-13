@@ -16,7 +16,7 @@ body:has(.surface-dialog[open]) { overflow: hidden }
 .surface-dialog .application-editor-fields { padding-top:14px }
 .surface-dialog .role-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
 .surface-dialog .application-editor-fields label,.surface-dialog .resume-output label,.surface-dialog .form-grid label { font-size:13px; font-weight:600; color:var(--ink); text-transform:none; letter-spacing:normal }
-.surface-dialog :is(.application-editor-fields,.resume-output,.form-grid) :is(input:not([type=checkbox]),select,textarea) { font:400 14px/1.5 inherit; font-family:inherit; font-size:14px; font-weight:400; text-transform:none; padding:9px 11px; color:var(--ink); border:1px solid var(--line); border-radius:8px; background:var(--soft,#f8fafc) }
+.surface-dialog :is(.application-editor-fields,.resume-output,.form-grid) :is(input:not([type=checkbox]),select,textarea) { line-height:1.5; font-family:inherit; font-size:14px; font-weight:400; text-transform:none; padding:9px 11px; color:var(--ink); border:1px solid var(--line); border-radius:8px; background:var(--soft,#f8fafc) }
 .surface-dialog :is(input,select,textarea,button):focus-visible { outline:2px solid var(--accent,#2461c6); outline-offset:1px }
 .surface-dialog .application-editor-fields>.resume-actions { position:sticky; bottom:0; padding:12px 0; background:var(--paper,#fff); border-top:1px solid var(--line) }
 .surface-dialog summary { cursor:pointer; font-weight:600; font-size:14px }
@@ -43,3 +43,15 @@ body:has(.surface-dialog[open]) { overflow: hidden }
 .attach-pdf p { color:var(--muted); font-size:13px; margin:4px 0 0 }
 .surface-dialog .resume-workspace .resume-actions .button { padding:9px 14px; font:600 14px/1.45 "Segoe UI",system-ui,sans-serif }
 .surface-dialog .resume-output .helper-text { font-size:13px; line-height:1.5; overflow-wrap:anywhere }
+
+.surface-dialog .editor-tabs .tab-close { display:grid; place-items:center; margin-left:auto; border:1px solid var(--line); border-radius:8px; width:36px; height:36px; color:var(--ink); padding:0 }
+.surface-dialog .editor-tabs .tab-close:hover { background:var(--soft) }
+.surface-dialog .editor-tabs span+.tab-close { margin-left:0 }
+.surface-dialog .company-resume-modal>.modal-head { padding-block:14px; border-bottom:0 }
+.surface-dialog .resume-workspace[data-section=application] .company-application-row { grid-template-columns:minmax(0,1fr) }
+.surface-dialog .resume-workspace[data-section=application] .application-detail-button { width:100% }
+@media(max-width:540px){
+ .surface-dialog .editor-tabs span { order:4; width:100%; margin-top:-6px; padding:0 0 6px }
+ .surface-dialog .editor-tabs span+.tab-close { margin-left:auto }
+ .surface-dialog .role-grid :is(input,select) { min-width:0; width:100% }
+}

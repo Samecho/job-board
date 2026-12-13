@@ -206,3 +206,10 @@ button svg, a svg { flex-shrink:0 }
  .directory .tools .button { flex:1 }
  .directory .filter-drawer { grid-template-columns:1fr }
 }
+
+@media(max-width:359px){
+ .rail { padding:5px 3px }
+ .rail nav { grid-template-columns:1.28fr 1.19fr 1fr .94fr .94fr .94fr }
+ .rail button { font-size:9.5px; padding-inline:0 }
+ .desk .desk-title .button { font-size:12px; padding-inline:8px }
+}

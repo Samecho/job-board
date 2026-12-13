@@ -94,7 +94,7 @@ export function Companies({companies,apps,open,edit,update}:{
   return <section className="sheet directory">
     <div className="tools">
       <SearchBox value={f.search} change={search=>patch({search})} placeholder="Search companies, roles, notes…"/>
-      <input className="city" value={f.location} list="ir-cities" aria-label="Filter by SWE hiring location" placeholder="City or country" onChange={e=>patch({location:e.target.value})}/>
+      <input className="city" value={f.location} list="ir-cities" aria-label="Filter by SWE hiring location" placeholder="Location" onChange={e=>patch({location:e.target.value})}/>
       <datalist id="ir-cities">{["Canada","Toronto","Vancouver","Montreal","Calgary","Ottawa","United States"].map(v=><option value={v} key={v}/>)}</datalist>
       <select aria-label="Application status" value={f.status} onChange={e=>patch({status:e.target.value})}><option value="">All statuses</option><option>Applied</option><option>Not Applied</option></select>
       <button className="button ghost" aria-expanded={more} onClick={()=>toggle(!more)}><SlidersHorizontal size={15}/>Filters {extra>0 && "("+extra+")"}</button>
@@ -134,7 +134,7 @@ export function Companies({companies,apps,open,edit,update}:{
             </div>
             <div className="cities">
               {locations.map(site=><a key={site.city+site.country} target="_blank" rel="noreferrer" href={site.source} title={site.description}>{site.city}</a>)}
-              {c.main_locations && <span title="My locations">My list · {c.main_locations}</span>}
+              {c.main_locations && <span title="Additional locations from the catalog or your notes">Other · {c.main_locations}</span>}
               {!locations.length&&!c.main_locations&&<span>Unverified</span>}
             </div>
             <button className="role-total" onClick={()=>open(c,{startNew:!records.length})}>

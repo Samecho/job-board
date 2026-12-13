@@ -84,8 +84,8 @@ export default function App() {
     ["analytics", BarChart3, "Analytics"], ["resume", FileText, "Resume"],
     ["console", SquareTerminal, "Console"], ["settings", Settings2, "Settings"],
   ] as const;
-  const caption = page === "applications" ? analytics.total_applications + " submitted · " + (applications.length-analytics.total_applications) + " drafts"
-    : page === "overview" ? companies.length + " companies" : "";
+  const caption = page === "applications" ? analytics.total_applications + " submitted · " + (applications.length-analytics.total_applications) + (applications.length - analytics.total_applications === 1 ? " draft" : " drafts")
+    : page === "overview" ? companies.filter(c => c.is_favourite).length + " saved · " + analytics.applied_count + " applied" : "";
   return <div className="desk">
     <aside className="rail">
       <div className="wordmark"><span><Radar size={23}/></span>InternRadar</div>
