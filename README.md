@@ -2,7 +2,7 @@
 
 InternRadar is a fully client-side GitHub Pages app for SWE/SDE internship tracking and tailored resume generation.
 
-It keeps the curated company catalog, application tracking, notes, AI settings, resume profile, applications, resume versions, PDF/DOCX files, and backups in each user's browser storage. The deployed app does not require a backend, Python, SQLite, `start.bat`, or `stop.bat`.
+It keeps the curated company catalog, application tracking, notes, AI settings, resume profile, applications, resume versions, PDF and TeX files, and backups in each user's browser storage. The deployed app does not require a backend, Python, SQLite, `start.bat`, or `stop.bat`.
 
 There is no login, Jobs tab, Sources tab, crawler, match score, priority/pin system, add company flow, reset data flow, or backend deployment feature.
 
@@ -10,9 +10,10 @@ There is no login, Jobs tab, Sources tab, crawler, match score, priority/pin sys
 
 - Static React/Vite app deployable to GitHub Pages
 - IndexedDB browser-local structured data
-- Browser-local Blob storage for generated PDF and DOCX files
+- Browser-local Blob storage for generated PDF and TeX files
 - Curated SWE/SDE company catalog with tier order `S+`, `S`, `A+`, `A`, `B+`, `B`, `C`, `D`
-- Overview table and cards views
+- Searchable Applications inbox with drafts, follow-ups, deadlines and reversible OA completion
+- Paginated Companies table and cards with filters saved for the session
 - Company notes, locations, useful links, internship-friendly badge, and filters
 - Application hierarchy: Company -> Applications -> Resume Versions
 - Application stages: Applied, OA, Interview, Rejected, Declined, Offer
@@ -20,13 +21,24 @@ There is no login, Jobs tab, Sources tab, crawler, match score, priority/pin sys
 - Detailed autosaved Resume Profile
 - AI Settings stored locally in the browser
 - Closed provider/model adapters for OpenAI, Gemini, and GLM
-- Deterministic browser rendering for PDF and DOCX from structured resume JSON
-- Export Everything / Import Backup ZIP workflow
+- Deterministic browser rendering for PDF and TeX from structured resume JSON
+- Download and restore ZIP backups from Settings
+
+## Workspace
+
+The app opens **Applications** when you have saved roles. A fresh workspace opens **Companies**.
+Use `/` to focus search and Escape to clear it. The page URL supports `#applications`, `#overview` (Companies), `#analytics`, `#resume`, `#console` and `#settings`.
+
+- Use **Add application** or **Add role** to start a draft. Choose a submitted stage when you have applied. Saving a role never sends an application to an employer.
+- Search by company, role, job ID, notes or job description. **To do** shows upcoming actions, open assessments, interviews and reference requests. Check the assessment action to mark it complete. **Undo** reverses the latest such change.
+- In **Companies**, search for locations, star a company, or open **Filters** to combine tiers, stages, categories and hiring history. Labeled source links distinguish documented hiring locations from other locations.
+- In **Analytics**, use a current stage to open its roles. Milestone percentages use all submitted roles. Drafts stay out of these totals. Existing records without a draft flag are treated as submitted.
+- Use **Resume → My profile** to edit your information. The section menu jumps between profile sections. **Saved resumes** supports search, PDF preview and download, TeX download for generated resumes, and management of assignments.
 
 ## Shared Resumes and Refinement
 
-Open a company's Resume dialog to manage its separate applications.
-Select applications using the checkboxes directly in the company application list, then Generate for selected.
+Open a role and choose **Resumes** to manage files for the company.
+Check roles in the application list, then choose **Generate for N selected** or **Attach PDF**. With no roles checked, these actions target the open role.
 Applications, named resume groups, and assignment choices in this dialog belong only to the current company.
 One AI request considers all selected JDs and saves one PDF/TeX version shared by those applications.
 Each application keeps its own stage, JD, and notes; application counts do not count versions.
@@ -43,7 +55,7 @@ Application rows show the resume name and version currently assigned to them.
 Saved resumes are grouped by an editable name and show which applications use each version.
 Select one or more applications, then use a version's Use for selected button to assign it to all of them.
 Use Unassign resume in the application editor to remove its assignment.
-Favourite companies using the star beside their name in Overview's table or cards.
+Favourite companies using the star beside their name in the Companies table or cards.
 The Favourites only filter shows favourite companies, independently of their applications.
 Company favourites are saved in IndexedDB and backups; positions do not have favourite controls.
 In version history, Edit / AI refine opens the structured JSON editor. Save manual edit recompiles locally without AI.
@@ -58,7 +70,7 @@ Backup ZIPs preserve sharing, assignments, and refinement lineage. Existing sing
 
 Open **Console** in the sidebar. This is a small, browser-local command interface,
 not a public API or a JavaScript terminal. It uses the same IndexedDB records as
-Overview, Analytics and Resume; it makes no AI or employer-site requests.
+Applications, Companies, Analytics and Resume. Commands run locally.
 
 1. Download a backup before bulk changes. Keep the ZIP private; it contains personal
    records and PDFs (but not the AI API key).
@@ -141,6 +153,12 @@ cd frontend
 npm run preview
 ```
 
+## Verification
+
+Run `npm test` from `frontend` for the unit tests. To test the built site, keep `npm run preview -- --host 127.0.0.1` running and run `npm run test:browser` in another terminal in `frontend`. Set `TEST_URL` if using a port other than 4173. On systems without Chrome at its standard Windows location, set `CHROME_PATH` to the executable.
+
+The browser checks use temporary contexts, synthetic records and mocked AI responses. The PDF compiler runs locally. `npm run test:tracker` runs the tracker, backup and responsive checks alone.
+
 ## GitHub Pages
 
 The app is configured for static hosting with `base: "./"` in Vite. Deployment is handled by `.github/workflows/pages.yml`.
@@ -161,23 +179,17 @@ All personal data is stored in the browser on the current device/profile:
 - AI provider settings and API key
 - Applications and stages
 - Resume versions
-- Generated PDF/DOCX files
+- Generated PDF and TeX files
 
 API keys are not stored in GitHub, Vite environment variables, or normal backups.
 
 ## Resume Workflow
 
-1. Open **Overview**.
-2. Choose **Resume** for a company.
-3. Review the company's official openings and shortlist relevant technical internships before generating.
-4. Save each suitable role as its own Application, with its job title, full JD, stage, and notes. Keep unrelated roles such as product management out of the shared-resume selection.
-5. Configure AI Settings in the **Resume** tab.
-6. Check all shortlisted applications in this company's modal and choose **Generate for N selected**.
-7. One AI call creates one focused company resume from the selected JDs and assigns the same version to every selected application. The prompt prioritizes their shared technical direction rather than combining every keyword.
-8. Every generation creates a new resume version automatically. Use **Use for selected** to assign an existing version to additional suitable applications without regenerating.
-9. Preview the actual PDF, download PDF or `.tex`, or delete individual versions. Use the same company PDF when applying to the selected roles.
-
-A company is considered Applied when it has at least one Application. Overview application counts count Applications, not resume versions.
+1. Add a position from **Companies** or **Applications**. Save the title, job description and any notes. Save a draft until you apply.
+2. Open **Resumes** in the role editor. Attach a PDF directly or configure your profile under **Resume** and your provider under **Settings**.
+3. Choose one or more related roles to generate a shared version. One request uses the selected job descriptions.
+4. Preview and download the PDF. Use **Use for selected** to assign an existing version to more roles in the same company. Generated versions also include a standalone TeX file.
+5. When you submit to an employer, update the stage and applied date. A company counts as applied once it has at least one submitted role.
 
 ## AI Settings
 
@@ -203,7 +215,7 @@ Previously generated inline certificate layouts remain in their saved PDFs; a ma
 
 Resume generation uses a content-only AI response: selected role/subproject IDs, generated bullets/highlights, project technologies, and technical skills. Browser scripts assemble name/contact links, education, employer/organization, actual job title, location, dates, and standalone project names directly from the profile snapshot. Current roles use Present; other dates retain the entered text. Unknown, duplicate, and cross-role references are rejected. Explicitly omitted subproject headings are enforced locally. Existing saved versions retain their original snapshots.
 
-Open **Resume** to choose your provider, model, reasoning effort, and browser-local API key.
+Open **Settings** to choose your provider, model, reasoning effort, and browser-local API key.
 
 - OpenAI offers GPT-5.6 Luna, Terra, Sol, and GPT-6 Astra with supported reasoning levels. Your selected model is always used.
 - Dropdown estimates update locally with the current profile, prompt/schema overhead, and an assumed 700-word English JD. Output/reasoning usage is a scenario estimate, not a prediction or limit. No token-count API is called.
@@ -230,15 +242,9 @@ npm run catalog:audit
 The audit consolidates aliases while preserving local company notes, applications, and saved resume references through a browser IndexedDB migration.
 ## Backup / Restore
 
-Use **Export Everything** in the Resume tab to download:
+Choose **Settings → Download backup** or **Console → Download backup**. Keep the original `InternRadar-backup-YYYY-MM-DD.zip` safe. It contains personal information, company changes, the profile, all roles, command receipts and saved resumes. PDF and TeX entries live under `resumes/`. The API key is excluded.
 
-```text
-InternRadar-backup-YYYY-MM-DD.zip
-```
-
-The backup contains `data.json` plus generated resume PDFs and DOCX files under `resumes/`. API keys are excluded by default.
-
-Use **Import Backup** to restore browser-local app data and files.
+In **Settings**, choose **Restore from ZIP** and select the original file. The app checks the archive and shows the role and resume counts before confirmation. Restoring replaces the local records in a single transaction. It starts a safety download first and keeps the current browser's AI settings. Cancel if the counts are unexpected. Local previews use separate browser storage from the hosted site.
 
 ## Legacy Backend
 
