@@ -146,3 +146,63 @@ button svg, a svg { flex-shrink:0 }
  .desk-title { gap:5px }
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after { transition:none!important; animation:none!important }}
+
+.catalog-row { grid-template-columns:42px minmax(0,1.6fr) minmax(0,1fr) minmax(105px,.75fr) 116px;padding-block:10px }
+.catalog-row .tier { display:inline-grid;place-items:center;width:33px;height:27px;font-size:13px; border-radius:7px }
+.company-name { display:flex;align-items:center;gap:5px;min-width:0 }
+.company-name .identity { min-width:0 }
+.company-name .star,.catalog-options button:not(.icon-button),.role-total,.catalog-note { background:none;border:none;color:var(--muted);padding:0 }
+.company-name .star { flex:none;display:grid;place-items:center;width:26px;height:32px }
+.company-name .star[aria-pressed=true],.catalog-options .fav-filter[aria-pressed=true] { color:#ba7200 }
+.directory .intern-badge { text-transform:none;font-size:11px!important;letter-spacing:0;white-space:nowrap;font-weight:500; padding:2px 5px;border-radius:5px }
+.cities { display:flex;flex-wrap:wrap;gap:2px 6px;font-size:12px;color:var(--muted);overflow-wrap:anywhere }
+.cities a { text-decoration:underline;text-decoration-color:#c1ccdc;text-underline-offset:3px }
+.cities a:hover,.role-total:hover,.catalog-options button:hover { color:var(--accent) }
+.role-total { text-align:left;font-size:13px;min-height:31px }
+.role-total b { color:var(--ink);font-weight:600 }
+.role-total small { display:block; font-size:12px }
+.role-total span,.catalog-options>div,.fav-filter,.location-choice { display:flex;align-items:center;gap:5px }
+.catalog-note { grid-column:2/-1;text-align:left;text-overflow:ellipsis;overflow:hidden;white-space:nowrap; font-size:13px }
+.catalog-options { padding:4px 20px 12px; gap:8px;font-size:13px;color:var(--muted) }
+.catalog-options>div { gap:13px;flex-wrap:wrap }
+.catalog-options button { font-weight:500;min-height:32px }
+.catalog-options .icon-button[aria-pressed=true] { background:var(--tint);color:var(--accent);border-color:transparent }
+.directory .tools .city { width:17%; min-width:120px;min-height:39px; background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:0 12px }
+.location-choice { margin:6px 18px 10px;color:var(--muted); font-size:13px }
+.directory .filter-drawer { grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));padding:4px 20px 10px }
+.directory .multi-filter { font-size:13px }
+.directory .multi-filter-options { left:0;right:auto }
+.catalog-cards { display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr)); gap:14px;padding:3px 16px 14px }
+.catalog-cards .catalog-row { display:grid;grid-template-columns:1fr auto;align-content:start;gap:12px;padding:16px;border:1px solid var(--line);border-radius:10px }
+.catalog-cards .company-name { grid-column:1;grid-row:1 }
+.catalog-cards .tier { grid-column:2;grid-row:1;justify-self:end }
+.catalog-cards :is(.cities,.catalog-note) { grid-column:1/-1 }
+.catalog-cards .intern-badge { display:none!important }
+.catalog-cards .company-name { flex-wrap:wrap }
+@media(max-width:1100px) {
+ .catalog-row { grid-template-columns:35px minmax(0,1.6fr) minmax(0,1fr) 100px 106px }
+ .directory .company-name { flex-wrap:wrap;row-gap:3px }
+ .directory .company-name .identity { max-width:calc(100% - 32px) }
+ .directory .intern-badge { margin-left:44px }
+ .directory .multi-filter-options { max-width:min(246px,100%) }
+}
+@media(max-width:700px) {
+ .directory .tools .city { flex:1;min-width:104px }
+ .directory .tools select { min-width:107px;padding-inline:6px }
+ .catalog-options,.directory .filter-drawer { padding-inline:12px }
+ .catalog-options { padding-top:6px }
+ .catalog-options>div { gap:8px }
+ .directory .catalog-row.data-row { grid-template-columns:minmax(0,1fr) auto;gap:8px; padding:14px 12px }
+ .catalog-row .company-name { grid-column:1/-1;grid-row:1;padding-right:35px }
+ .catalog-row .tier { grid-column:2;grid-row:1;justify-self:end;align-self:start }
+ .catalog-row .cities,.catalog-row .catalog-note { grid-column:1/-1;margin-left:42px }
+ .catalog-row .role-total { margin-left:42px }
+ .directory .intern-badge { margin:0 }
+ .catalog-row .company-name .identity { max-width:calc(100% - 34px) }
+ .catalog-options button { min-height:36px }
+ .catalog-cards .company-name { padding-right:0 }
+}
+@media(max-width:430px) {
+ .directory .tools .button { flex:1 }
+ .directory .filter-drawer { grid-template-columns:1fr }
+}
