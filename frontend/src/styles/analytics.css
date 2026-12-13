@@ -1,0 +1,37 @@
+.insights { display:grid; gap:20px; grid-template-columns:minmax(0,1fr) }
+.insights .milestones { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:18px 0; row-gap:18px }
+.milestones>div { padding:0 clamp(16px,2vw,32px); border-left:1px solid var(--line); font-size:14px; font-weight:500; color:var(--muted) }
+.milestones>div:first-child { border:0 }
+.milestones>div>div { display:flex; gap:0 12px; flex-wrap:wrap; align-items:baseline }
+.milestones strong { font-size:30px; color:var(--ink); letter-spacing:-1px; font-weight:650 }
+.milestones small { font-size:13px; color:var(--teal) }
+.insights p { margin:4px 0; font-size:13px; line-height:1.6; color:var(--muted) }
+.insights p.insight-note { margin:-10px 2px 0 }
+.breakdown { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px }
+.breakdown .sheet,.insights .application-sankey { padding:20px 24px }
+.insights .panel-head { padding:0; margin:0; border:0 }
+.coverage,.stage-links { display:grid; margin-top:16px }
+.stage-links button,.coverage>div { display:grid; align-items:center; gap:12px; color:var(--muted); font-size:14px }
+.stage-links button { background:none; grid-template-columns:1fr auto 64px 16px; text-align:right; border:0; border-top:1px solid var(--line); padding:10px 0 }
+.stage-links .stage { justify-self:start; font-size:13px }
+.stage-links button:hover { background:var(--soft) }
+.stage-links strong,.coverage strong { color:var(--ink) }
+.coverage { gap:7px; margin-bottom:14px }
+.coverage>div { grid-template-columns:36px 1fr 70px; text-align:right }
+.coverage .tier { font-size:12px; padding:4px; text-align:center }
+.coverage>div>div { height:8px; background:#eef2f7; border-radius:6px }
+.coverage i { display:block; height:100%; background:#3478d3; border-radius:6px }
+.insights .application-sankey details { margin-top:14px; font-size:14px; line-height:1.8; overflow-wrap:anywhere }
+.insights summary { cursor:pointer; font-weight:600 }
+@media(max-width:1000px) {
+  .insights .milestones { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .milestones>div:nth-child(3) { border-left:0 }
+}
+@media(max-width:760px) {
+  .breakdown { grid-template-columns:minmax(0,1fr) }
+  .insights,.breakdown { gap:14px }
+  .breakdown .sheet,.insights .application-sankey { padding:16px }
+  .milestones strong { font-size:25px }
+  .milestones small { font-size:12px }
+  .insights .sankey-scroll:before { content:"Scroll sideways to view the full chart"; font-size:12px; color:var(--muted) }
+}

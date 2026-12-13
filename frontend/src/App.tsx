@@ -1,38 +1,22 @@
 import { Companies } from "./components/Companies";
-import { Building2, BriefcaseBusiness, Plus, Database, Settings2, SquareTerminal, CheckCircle2 } from "lucide-react";
+import { Building2, BriefcaseBusiness, Plus, Database, Settings2, SquareTerminal, BarChart3, FileText, Radar } from "lucide-react";
 import { CompanyPicker, type OpenCompany } from "./components/Workspace";
 import { Applications, allRoles } from "./components/Applications";
 import { ResumeStudio } from "./components/ResumeStudio";
 import { getGenerationTasks, subscribeGeneration, dismissGeneration } from "./lib/resumeGeneration";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import {
-  BarChart3, Download, ExternalLink, FileText, Grid2X2, LayoutDashboard,
-  List, MapPin, Radar, Search, Star, Upload,
-} from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { api } from "./api/client";
 import { CompanyModal } from "./components/CompanyModal";
-import { ApplicationSankey } from "./components/ApplicationSankey";
-import { Logo } from "./components/Logo";
+import { AnalyticsPage } from "./components/AnalyticsPage";
 import { ResumeModal } from "./components/ResumeModal";
 import { JsonConsole } from "./components/JsonConsole";
 import { Settings } from "./components/Settings";
-import { getSoftwareHiringLocations, matchesLocationFilter } from "./lib/locationFilter";
-import { internHiringStatus } from "./lib/internHiring";
-import { APPLICATION_STAGES } from "./lib/applicationStages";
 import type {
-  AiProvider, AiSettings, Analytics, Application, Company, CompanyStatus, CompanyUpdate,
-  FeatureStatus, GeneratedResume, ResumeProfile, ResumeProfileUpdate,
+  AiSettings, Analytics, Application, Company, CompanyUpdate,
+  FeatureStatus, GeneratedResume, ResumeProfile,
 } from "./types";
 
 type Page = "applications" | "overview" | "settings" | "analytics" | "resume" | "console";
-const statuses: CompanyStatus[] = ["Not Applied", "Applied"];
-const hiringStages = APPLICATION_STAGES;
-const tierOrder = ["S+", "S", "A+", "A", "B+", "B", "C", "D"];
-function AnalyticsPage({ analytics }: { analytics: Analytics }) {
-  const cards = [["Total companies", analytics.total_companies], ["Applied companies", analytics.applied_count], ["Applications", analytics.total_applications], ["Resume versions", analytics.saved_resume_count], ["Companies with resumes", analytics.companies_with_resumes]];
-  const appliedByTier = (tier: string) => analytics.applied_tier_counts[tier] || 0;
-  return <><div className="summary-grid personal-summary">{cards.map(([label, value]) => <div className="summary-card" key={label}><div><span>{label}</span><strong>{value}</strong></div></div>)}</div><div className="analytics-layout"><section className="panel"><div className="panel-head"><h2>Applied companies by tier</h2></div><div className="tier-stats">{tierOrder.map(tier => <div key={tier}><span className={`tier tier-${tier}`}>{tier}</span><strong>{appliedByTier(tier)}</strong><small>applied companies</small></div>)}</div></section><section className="panel"><div className="panel-head"><h2>Companies by tier</h2></div><div className="tier-stats">{tierOrder.map(tier => <div key={tier}><span className={`tier tier-${tier}`}>{tier}</span><strong>{analytics.tier_counts[tier] || 0}</strong><small>companies</small></div>)}</div></section><ApplicationSankey analytics={analytics} /></div></>;
-}
 
 export default function App() {
   const [page, setPage] = useState<Page>(() => {
@@ -122,7 +106,9 @@ export default function App() {
       add={()=>setPicker(true)} refresh={load} filter={roleFilter} setFilter={setRoleFilter} />}
     {page === "settings" && <Settings settings={settings} profile={profile} count={applications.length} resumes={resumes} refresh={load} generating={generationTasks.some(task=>task.status==="running")}/>}
     {page === "overview" && <Companies companies={companies} apps={applications} update={updateCompany} edit={setEditing} open={open}/>}
-    {page === "analytics" && <AnalyticsPage analytics={analytics} />}
+    {page === "analytics" && <AnalyticsPage analytics={analytics} apps={applications} show={stage=>{
+      setRoleFilter({...allRoles,stage}); navigate("applications");
+    }}/>}
     {page === "console" && <JsonConsole onSaved={load} />}
     {page === "resume" && <ResumeStudio profile={profile} resumes={resumes} apps={applications} companies={companies} open={open} refresh={load} save={async data => setProfile(await api.updateProfile(data))} />}</main>
     {picker && <CompanyPicker companies={companies} open={open} close={()=>setPicker(false)}/>}
