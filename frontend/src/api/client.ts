@@ -343,7 +343,7 @@ async function workspace() {
   apps.sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
   const records = stored.sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
   const items = companyRows(states, apps, records);
-  return { companies: items, applications: apps, analytics: summarize(items, apps, records),
+  return { companies: items, applications: apps, analytics: summarize(items, apps.filter(a => !a.is_draft), records),
     resumes: resumeRows(records.map(hydrateResumeVersion), apps) };
 }
 
@@ -358,7 +358,7 @@ function companyRows(states: CompanyState[], apps: Application[], resumeVersions
   const stateMap = new Map(states.map(state => [state.company_id, state]));
   const appCounts = new Map<number, number>();
   const resumeCounts = new Map<number, number>();
-  apps.forEach(app => appCounts.set(app.company_id, (appCounts.get(app.company_id) || 0) + 1));
+  apps.filter(app => !app.is_draft).forEach(app => appCounts.set(app.company_id, (appCounts.get(app.company_id) || 0) + 1));
   const byId = new Map(apps.map(app => [app.id, app]));
   resumeVersions.forEach(version => {
     const related = (version.application_ids ?? [version.application_id]).flatMap(id => byId.get(id) ?? []);
@@ -413,7 +413,7 @@ async function matchCompanyStage(transaction: IDBTransaction, companyId: number)
     Applied: [], OA: ["Applied"], Interview: ["Applied", "OA"],
     Rejected: ["Applied", "OA", "Interview"], Declined: ["Applied", "OA", "Interview", "Offer"], Offer: ["Applied", "OA", "Interview"],
   };
-  const candidates = apps.filter(app => app.company_id === companyId && eligible[stage].includes(app.application_stage));
+  const candidates = apps.filter(app => !app.is_draft && app.company_id === companyId && eligible[stage].includes(app.application_stage));
   if (candidates.length !== 1) return;
   const app = candidates[0];
   await req(store.put({ ...app, application_stage: stage, stage_history: applicationHistory(app, stage), updated_at: now(),
@@ -835,6 +835,15 @@ async function prepareBackup(file: File) {
 async function importBackup(file: File) {
   await (await prepareBackup(file)).restore();
 }
+async function checkRequisition(store: IDBObjectStore, entry: Pick<Application, "company_id" | "requisition_id"> & {id?: number}) {
+  const key = entry.requisition_id?.trim().toLowerCase();
+  if (!key) return;
+  const rows = await req<Application[]>(store.getAll());
+  if (rows.some(row => row.company_id === entry.company_id && row.id !== entry.id && row.requisition_id?.trim().toLowerCase() === key)) {
+    throw new Error("This job ID already exists for this company. Open the existing role to update it.");
+  }
+}
+
 // Shared browser-local storage boundary; the console never exposes arbitrary DB operations.
 export { tx as databaseTransaction, req as databaseRequest };
 export const api = {
@@ -866,14 +875,26 @@ export const api = {
   },
   applications,
   markCompanyStage,
-  createApplication: (data: { company_id: number; job_title: string; job_description: string; notes: string }) => add<Omit<Application, "id">>("applications", { ...data, application_stage: "Applied", stage_history: ["Applied"], created_at: now(), updated_at: now() } as Application),
+  createApplication: async (data: Pick<Application, "company_id" | "job_title" | "job_description" | "notes">
+    & Partial<Omit<Application, "id" | "created_at" | "updated_at">>) => {
+    return tx(["applications"], "readwrite", async (_, transaction) => {
+      const store = transaction.objectStore("applications");
+      await checkRequisition(store, data);
+      const stage = data.application_stage ?? "Applied";
+      const record = { ...data, application_stage: stage,
+        stage_history: data.is_draft ? [] : applicationHistory({application_stage:stage, stage_history:data.stage_history}),
+        created_at: now(), updated_at: now() };
+      return { ...record, id: Number(await req(store.add(record))) };
+    });
+  },
   updateApplication: async (id: number, data: Partial<Application>) => {
     return tx(["applications", "company_states"], "readwrite", async (_, transaction) => {
       const store = transaction.objectStore("applications");
       const current = await req<Application | undefined>(store.get(id));
       if (!current) throw new Error("Application not found");
+      if ("requisition_id" in data) await checkRequisition(store, { ...current, ...data, id });
       await req(store.put({ ...current, ...data, id,
-        stage_history: applicationHistory(current, data.application_stage ?? current.application_stage, data.stage_history ?? current.stage_history), updated_at: now() }));
+        stage_history: (data.is_draft ?? current.is_draft) ? [] : applicationHistory(current, data.application_stage ?? current.application_stage, data.stage_history ?? current.stage_history), updated_at: now() }));
       if (data.application_stage && data.application_stage !== current.application_stage) await matchCompanyStage(transaction, current.company_id);
       return req<Application>(store.get(id));
     });

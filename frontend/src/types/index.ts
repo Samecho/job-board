@@ -139,6 +139,9 @@ export interface AiSettings {
 }
 
 export interface Application {
+  is_draft?: boolean;
+  next_action?: string;
+  due_date?: string;
   requisition_id?: string;
   job_url?: string;
   location?: string;

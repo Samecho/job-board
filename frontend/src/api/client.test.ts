@@ -68,6 +68,15 @@ describe("resume version persistence", () => {
     await expect(api.importBackup(new File([await makeZip({ "data.json": "{}" })], "bad.zip"))).rejects.toThrow(/Incomplete/);
     expect(await api.applications()).toEqual([app]);
   });
+  it("keeps drafts out of company and stage totals until submission and rejects duplicate requisitions", async () => {
+    const data = { company_id: 1, job_title: "Developer", job_description: "", notes: "", is_draft: true, requisition_id: "ENG-3" };
+    const app = await api.createApplication(data);
+    expect((await api.workspace()).analytics.total_applications).toBe(0);
+    expect((await api.company(1)).application_count).toBe(0);
+    await expect(api.createApplication({ ...data, requisition_id: "eng-3" })).rejects.toThrow(/already exists/);
+    await api.updateApplication(app.id, {is_draft:false, application_stage:"Applied"});
+    expect((await api.analytics()).applications_by_stage.Applied).toBe(1);
+  });
   it("adds catalog companies without changing an existing application or company notes", async () => {
     const original = await api.createApplication({ company_id: 52, job_title: "Existing role", job_description: "Original JD", notes: "Original evidence" });
     await api.updateCompany(52, { notes: "Existing company note", is_favourite: true });

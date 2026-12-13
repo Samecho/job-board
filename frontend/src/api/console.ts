@@ -148,8 +148,8 @@ export async function executeConsoleCommand(source: string, files: File[] = [], 
   if (command.action === "query") return transaction(stores, "readonly", async (_, tx) => {
     const apps = await request<Application[]>(tx.objectStore("applications").getAll());
     let rows: ObjectValue[];
-    if (command.entity === "applications") rows = apps.filter(app => !command.stage || app.application_stage === command.stage).map(app => applicationResult(app, command.include_jd));
-    else if (command.entity === "companies") rows = COMPANY_CATALOG.map(company => ({ id: company.id, company_id: company.id, name: company.name, tier: company.tier, application_count: apps.filter(app => app.company_id === company.id).length }));
+    if (command.entity === "applications") rows = apps.filter(app => !command.stage || (!app.is_draft && app.application_stage === command.stage)).map(app => applicationResult(app, command.include_jd));
+    else if (command.entity === "companies") rows = COMPANY_CATALOG.map(company => ({ id: company.id, company_id: company.id, name: company.name, tier: company.tier, application_count: apps.filter(app => !app.is_draft && app.company_id === company.id).length }));
     else if (command.entity === "resumes") rows = (await request<ResumeVersion[]>(tx.objectStore("resume_versions").getAll())).map(resume => ({ ...resumeResult(resume), assigned_application_ids: apps.filter(app => app.assigned_resume_version_id === resume.id).map(app => app.id) }));
     else rows = (await request<Receipt[]>(tx.objectStore("console_requests").getAll())).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ fingerprint: _fingerprint, ...receipt }) => receipt);
     rows = rows.filter(row => (!command.company_id || row.company_id === command.company_id) && (!command.ids || command.ids.includes(Number(row.id))) && (!command.search || JSON.stringify(row).toLowerCase().includes(command.search.toLowerCase())));
@@ -207,7 +207,7 @@ export async function executeConsoleCommand(source: string, files: File[] = [], 
       } else if (op.action === "update_application") {
         const app = resolveApplication(apps, op);
         if (op.expected_updated_at && (originalApps.get(app.id)?.updated_at ?? app.updated_at) !== op.expected_updated_at) throw new Error(`Application ${app.id} changed since it was queried. Query again before updating.`);
-        const next = { ...app, ...op.changes, stage_history: applicationHistory(app, op.changes.application_stage ?? app.application_stage, [...(app.stage_history || []), ...(op.changes.stage_history || [])]), updated_at: now };
+        const next = { ...app, ...op.changes, ...(app.is_draft && op.changes.application_stage ? {is_draft:false} : {}), stage_history: applicationHistory(app, op.changes.application_stage ?? app.application_stage, [...(app.stage_history || []), ...(op.changes.stage_history || [])]), updated_at: now };
         if (next.requisition_id) {
           next.requisition_id = next.requisition_id.trim();
           if (apps.some(other => other.id !== app.id && other.company_id === app.company_id && keyOf(other.requisition_id || "") === keyOf(next.requisition_id!))) throw new Error("Requisition already belongs to another application.");
