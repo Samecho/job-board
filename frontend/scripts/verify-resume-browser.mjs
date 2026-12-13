@@ -1,10 +1,11 @@
 import { chromium } from "playwright-core";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFParse } from "pdf-parse";
 
-const outputDir = path.resolve(process.cwd(), "..", ".runtime", "resume-e2e");
-await mkdir(outputDir, { recursive: true });
+const parent = path.resolve(process.cwd(), "..", ".runtime");
+await mkdir(parent, { recursive: true });
+const outputDir = await mkdtemp(path.join(parent,"resume-e2e-"));
 
 const compactResume = {
   header: {
@@ -99,11 +100,13 @@ longResume.projects = Array.from({ length: 4 }, (_, index) => ({
 }));
 
 const browser = await chromium.launch({
-  executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  executablePath: process.env.CHROME_PATH || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   headless: true,
 });
 const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();
+page.setDefaultTimeout(9000);
+await page.route(/^https:\/\//, route => route.fulfill({status:200,contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>'}));
 const browserErrors = [];
 const failedRequests = [];
 const networkRequests = [];
@@ -136,7 +139,7 @@ await page.route("https://api.openai.com/**", async route => {
     status: 200,
     contentType: "application/json",
     headers: { "Access-Control-Allow-Origin": "*" },
-    body: JSON.stringify({ status: "completed", output_text: JSON.stringify({ experience: compactResume.experience.map((role, index) => ({ sourceId: index === 0 ? "work:0" : "research:0", subprojects: role.subprojects.map((sub, subIndex) => ({ ...sub, sourceId: `${index === 0 ? "work:0" : "research:0"}/sub:${subIndex}` })) })), projects: [], technicalSkills: compactResume.technicalSkills }), usage: { input_tokens: 4000, output_tokens: 2400, output_tokens_details: { reasoning_tokens: 200 } } }),
+    body: JSON.stringify({ status: "completed", output_text: JSON.stringify({ experience: compactResume.experience.map((role, index) => ({ sourceId: index === 0 ? "work:0" : "research:0", subprojects: role.subprojects.map((sub, subIndex) => ({ ...sub, sourceId: `${index === 0 ? "work:0" : "research:0"}/sub:${subIndex}` })) })), projects: [], certifications: [], technicalSkills: compactResume.technicalSkills }), usage: { input_tokens: 4000, output_tokens: 2400, output_tokens_details: { reasoning_tokens: 200 } } }),
   });
 });
 
@@ -144,7 +147,7 @@ try {
   await page.goto(process.env.TEST_URL || "http://127.0.0.1:4173/", { waitUntil: "networkidle" });
   await page.evaluate(async ({ profile }) => {
     const database = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("internradar-browser", 3);
+      const request = indexedDB.open("internradar-browser");
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -206,8 +209,15 @@ try {
   const modelSelect = page.locator(".ai-settings select").nth(1);
   const details = page.locator("textarea.profile-details").first();
   await details.fill("a".repeat(500));
+  const go = name => page.locator("nav").getByRole("button",{name,exact:true}).click();
+  const button = name => page.getByRole("button",{name,exact:true});
+  await page.getByText("Saved on this device").waitFor();
+  await go("Settings");
   const shortPrice = await modelSelect.locator("option:checked").textContent();
+  await go("Resume");
   await details.fill("a".repeat(10000));
+  await page.getByText("Saved on this device").waitFor();
+  await go("Settings");
   const longPrice = await modelSelect.locator("option:checked").textContent();
   if (shortPrice === longPrice) throw new Error("Estimate did not update with profile size");
   await page.locator(".ai-settings select").nth(2).selectOption("max");
@@ -215,15 +225,16 @@ try {
   if (maxPrice === longPrice) throw new Error("Estimate did not update with reasoning");
   if (await page.getByText("US$0.05 API budget per click.", { exact: false }).count()) throw new Error("Removed budget notice remains");
   await page.locator(".ai-settings select").nth(2).selectOption("low");
-  await page.locator("nav").getByRole("button", { name: "Overview", exact: true }).click();
-
-  await page.getByPlaceholder("Search companies, categories, locations...").fill("Jane Street");
-  const companyRow = page.locator(".overview-table tbody tr").first();
-  await companyRow.getByRole("button", { name: /^Resume/ }).click();
+  await go("Companies");
+  await page.getByPlaceholder("Search companies, roles, notes…").fill("Jane Street");
+  await button("Add role").click();
   await page.getByLabel("Job title").fill("Software Engineer Intern");
   await page.getByLabel("Job description").fill("Build reliable distributed backend services and infrastructure in Go, Kubernetes, PostgreSQL, and Terraform. Improve observability, latency, and production reliability.");
-  await page.getByRole("button", { name: "Generate new version" }).click();
-  await page.locator(".resume-modal .modal-head .icon-button").click();
+  await button("Save draft").click();
+  await page.getByText("Draft saved",{exact:true}).waitFor();
+  await button("Resumes (0)").click();
+  await button("Generate resume").click();
+  await page.locator(".editor-tabs .tab-close").click();
   await page.locator("nav").getByRole("button", { name: "Analytics", exact: true }).click();
   const runningStatus = page.getByRole("button", { name: "Jane Street: Generating resume...", exact: true });
   await runningStatus.waitFor();
@@ -231,8 +242,8 @@ try {
   const runningButton = page.getByRole("button", { name: "Tailoring and compiling...", exact: true });
   await runningButton.waitFor();
   if (!await runningButton.isDisabled()) throw new Error("Reopened modal allows duplicate generation");
-  await page.locator(".resume-modal .modal-head .icon-button").click();
-  await page.locator("nav").getByRole("button", { name: "Overview", exact: true }).click();
+  await page.locator(".editor-tabs .tab-close").click();
+  await page.locator("nav").getByRole("button", { name: "Companies", exact: true }).click();
   await runningStatus.click();
   releaseGeneration();
   await Promise.race([
@@ -243,7 +254,7 @@ try {
   if (aiRequestCount !== 1) throw new Error(`Expected exactly one generation request, got ${aiRequestCount}`);
   await page.getByRole("status").filter({ hasText: "Estimated cost: US$0.0037" }).waitFor();
 
-  await page.getByRole("button", { name: "Preview PDF" }).click();
+  await page.getByRole("button", { name: "Preview", exact:true }).click();
   await page.locator(".pdf-preview iframe").waitFor();
   const previewSource = await page.locator(".pdf-preview iframe").getAttribute("src");
   if (!previewSource?.startsWith("blob:")) throw new Error("PDF preview is not using the compiled PDF Blob");
@@ -299,18 +310,17 @@ try {
   await page.getByRole("button", { name: "Save manual edit as new version", exact: true }).click();
   await page.getByText("Version 2", { exact: true }).waitFor({ timeout: 180_000 });
   if (aiRequestCount !== 1) throw new Error("Manual refinement made an AI request");
-  const assigned = page.getByLabel("Assigned resume", { exact: true });
-  const v2 = await assigned.inputValue();
-  const options = await assigned.locator("option").evaluateAll(items => items.map(item => ({ value: item.value, text: item.textContent })));
-  const v1 = options.find(item => item.text.includes("/ v1"));
-  await assigned.selectOption(v1.value);
-  await page.waitForFunction(value => document.querySelector('[aria-label="Assigned resume"]')?.value === value, v1.value);
-  await assigned.selectOption(v2);
-  await page.waitForFunction(value => document.querySelector('[aria-label="Assigned resume"]')?.value === value, v2);
+  const version = n => page.locator(".company-resume-version").filter({has:page.getByText("Version "+n,{exact:true})});
+  const assign = async n => {
+    await version(n).getByRole("button",{name:"Use for this role"}).click();
+    await version(n).locator(".resume-usage").filter({hasText:"Software Engineer Intern"}).waitFor();
+  };
+  await assign(1);
+  await assign(2);
   page.once("dialog", dialog => dialog.accept());
-  await page.locator(".resume-history article").filter({ has: page.getByText("Version 2", { exact: true }) }).getByRole("button", { name: "Delete", exact: true }).click();
-  await page.getByText("Version 2", { exact: true }).waitFor({ state: "detached" });
-  if (await assigned.inputValue() !== "") throw new Error("Deleted version assignment was not cleared");
+  await version(2).getByRole("button", { name: "Delete", exact: true }).click();
+  await version(2).waitFor({state:"detached"});
+  await page.getByText("No resume assigned",{exact:true}).waitFor();
 
   await page.getByRole("button", { name: "Edit / AI refine", exact: true }).click();
   await page.getByLabel("AI refinement instruction", { exact: true }).fill("Change location to Remote only.");
@@ -318,27 +328,46 @@ try {
   await page.getByText("Version 2", { exact: true }).waitFor({ timeout: 180_000 });
   if (aiRequestCount !== 2) throw new Error("AI refinement did not use exactly one request");
   page.once("dialog", dialog => dialog.accept());
-  await page.locator(".resume-history article").filter({ has: page.getByText("Version 2", { exact: true }) }).getByRole("button", { name: "Delete", exact: true }).click();
+  await page.locator(".company-resume-version").filter({ has: page.getByText("Version 2", { exact: true }) }).getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByText("Version 2", { exact: true }).waitFor({ state: "detached" });
 
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await page.getByText("No resume versions for this application yet.").waitFor();
-  await page.locator(".app-picker button.active").filter({ hasText: "Software Engineer Intern" }).waitFor();
+  await page.getByText("No saved resumes for this company yet.").waitFor();
+  await page.locator(".company-application-row.active").filter({ hasText: "Software Engineer Intern" }).waitFor();
 
-  await page.getByRole("button", { name: "+ New application", exact: true }).click();
+  await page.getByRole("button", { name: "+ New", exact: true }).click();
   await page.getByLabel("Job title", { exact: true }).fill("Infrastructure Intern");
   await page.getByLabel("Job description", { exact: true }).fill("Build Kubernetes infrastructure and distributed services using Go.");
-  await page.getByRole("button", { name: "Save application", exact: true }).click();
-  await page.locator(".app-picker button.active").filter({ hasText: "Infrastructure Intern" }).waitFor();
-  await page.locator(".resume-targets label").filter({ hasText: "Software Engineer Intern" }).getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Generate new version", exact: true }).click();
-  await page.getByText("Version 1", { exact: true }).waitFor({ timeout: 180_000 });
+  await button("Save draft").click();
+  await page.locator(".company-application-row.active").filter({ hasText: "Infrastructure Intern" }).waitFor();
+  await button("Resumes (0)").click();
+  for(const title of ["Software Engineer Intern","Infrastructure Intern"]) {
+    await page.getByRole("checkbox",{name:"Select "+title}).check();
+  }
+  await button("Generate for 2 selected").click();
+  await version(1).waitFor({timeout:180_000});
   if (aiRequestCount !== 3) throw new Error("Shared generation did not use one request");
-  const sharedId = await assigned.inputValue();
-  await page.locator(".app-picker button").filter({ hasText: "Software Engineer Intern" }).click();
-  await page.waitForFunction(value => document.querySelector('[aria-label="Assigned resume"]')?.value === value, sharedId);
-  await page.getByText("Version 1", { exact: true }).waitFor();
+  const usage = await version(1).locator(".resume-usage").innerText();
+  if(!usage.includes("Software Engineer Intern") || !usage.includes("Infrastructure Intern")) throw new Error("Missing shared assignment");
+  await button("Close").click();
+  await go("Resume");
+  await button("Saved resumes 1").click();
+  await page.getByPlaceholder("Search by company, role or file").fill("Infrastructure");
+  await button("Preview").click();
+  await page.locator(".pdf-preview iframe").waitFor();
+  await button("Close PDF").click();
+  await button("Manage").click();
+  const chooser=page.waitForEvent("filechooser");
+  await button("Attach PDF").click();
+  page.once("dialog", dialog=>dialog.accept());
+  await (await chooser).setFiles(pdfPath);
+  await page.getByText("PDF assigned to 1 role").waitFor();
+  await button("Close").click();
+  await page.getByLabel("Resume type").selectOption("uploaded");
+  await page.getByRole("button",{name:"Clear search"}).click();
+  await page.getByText("resume-v1.pdf",{exact:true}).waitFor();
+  if(browserErrors.length) throw new Error("Browser errors: "+browserErrors.join(", "));
 
   console.log(JSON.stringify({
     aiRequestCount,
@@ -360,7 +389,7 @@ try {
     aiRequestCount,
     browserErrors,
     failedRequests,
-    networkRequests,
+    networkRequests:networkRequests.slice(-8),
     pageText: (await page.locator("body").innerText().catch(() => "")).slice(-6000),
     screenshotPath,
   }, null, 2));
