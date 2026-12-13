@@ -9,7 +9,8 @@
     "catalog:audit": "node scripts/audit-catalog.mjs",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:browser": "node scripts/verify-resume-browser.mjs"
+    "test:tracker": "node scripts/verify-overview-filters.mjs",
+    "test:browser": "npm run test:tracker && node scripts/verify-resume-browser.mjs"
   },
   "dependencies": {
     "@typeward/texlive-wasm": "0.2.4-alpha",
