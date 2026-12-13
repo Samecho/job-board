@@ -1,6 +1,6 @@
 import { skillCategories } from "./technicalSkills";
 import { certificationUrl } from "./certifications";
-import { PdfLatex } from "@typeward/texlive-wasm";
+import type { PdfLatex } from "@typeward/texlive-wasm";
 import type { StructuredResume } from "../types";
 
 const textReplacements: Array<[RegExp, string]> = [
@@ -261,9 +261,10 @@ function staticAssetUrl(path: string): string {
 
 let compiler: PdfLatex | null = null;
 
-function getCompiler(): PdfLatex {
+async function getCompiler(): Promise<PdfLatex> {
   if (!compiler) {
-    compiler = new PdfLatex({
+    const { PdfLatex } = await import("@typeward/texlive-wasm");
+    compiler ??= new PdfLatex({
       enginePath: staticAssetUrl("texlive-wasm/pdflatex/emscripten/pdflatex.wasm"),
       bundleUrl: staticAssetUrl("texlive-wasm/texmf-core-pdflatex.bundle"),
       useWorker: true,
@@ -282,7 +283,7 @@ export function inspectPdf(bytes: Uint8Array): { pageCount: number; isUsLetter: 
 }
 
 export async function compileResumeLatex(texSource: string): Promise<{ pdfFile: Blob; pdfBytes: Uint8Array; pageCount: number; log: string }> {
-  const engine = getCompiler();
+  const engine = await getCompiler();
   try {
     const result = await engine.compile({
       mainTex: "main.tex",
