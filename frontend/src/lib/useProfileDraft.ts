@@ -20,25 +20,32 @@ export function useProfileDraft(profile: ResumeProfile, save: (data: ResumeProfi
       while (pending.current) {
         const draft = pending.current;
         pending.current = null;
-        try { await save(draft); }
-        catch (error) {
+        try {
+          await save(draft);
+        } catch (error) {
           pending.current ??= draft;
           setStatus("Save failed. Retry");
           throw error;
         }
       }
       setStatus("Saved on this device");
-    })().finally(() => { active.current = null; });
+    })().finally(() => {
+      active.current = null;
+    });
     return active.current;
   };
-  const requestSave = () => { void flush().catch(() => {}); };
+  const requestSave = () => {
+    void flush().catch(() => {});
+  };
   useEffect(() => {
     const leave = (event: BeforeUnloadEvent) => {
       if (!pending.current && !active.current) return;
       requestSave();
       event.preventDefault();
     };
-    const hide = () => { if (document.hidden) requestSave(); };
+    const hide = () => {
+      if (document.hidden) requestSave();
+    };
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("beforeunload", leave);
     return () => {

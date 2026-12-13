@@ -1,21 +1,81 @@
-.json-console { grid-template-columns:minmax(0,1fr) }
-.console-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px }
-.json-console .console-heading p { margin:4px 0 0 }
-.json-console .console-tools { background:var(--soft); padding:14px; border-radius:9px }
-.json-console small { font-size:13px; line-height:1.55 }
-.json-console .console-tools label { display:flex; align-items:center; flex-wrap:wrap }
-.json-console select { color:var(--ink); font:inherit; max-width:100% }
-.console-editor textarea,.console-result pre { margin:0; font-size:14px; min-height:320px; height:clamp(320px,43vh,550px) }
-.console-editor { font-weight:600 }
-.console-editor textarea { font-weight:400 }
-.command-column,.console-result { min-width:0 }
-.console-actions { margin-top:12px }
-.console-result .console-heading,.console-editor { gap:8px; margin-bottom:8px }
-.console-editor textarea { margin-top:12px }
-.console-result [role=status] { color:var(--teal); font-size:13px }
-.console-result pre { background:#112339; color:#daecff; border-color:#112339 }
-@media(max-width:1080px) {
-  .console-layout { grid-template-columns:minmax(0,1fr) }
-  .console-result pre { min-height:115px; height:auto }
-  .console-editor textarea { min-height:230px; height:30vh; margin:0 }
+.json-console {
+  grid-template-columns: minmax(0, 1fr);
+}
+.console-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.json-console .console-heading p {
+  margin: 4px 0 0;
+}
+.json-console .console-tools {
+  background: var(--soft);
+  padding: 14px;
+  border-radius: 9px;
+}
+.json-console small {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.json-console .console-tools label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.json-console select {
+  color: var(--ink);
+  font: inherit;
+  max-width: 100%;
+}
+.console-editor textarea,
+.console-result pre {
+  margin: 0;
+  font-size: 14px;
+  min-height: 320px;
+  height: clamp(320px, 43vh, 550px);
+}
+.console-editor {
+  font-weight: 600;
+}
+.console-editor textarea {
+  font-weight: 400;
+}
+.command-column,
+.console-result {
+  min-width: 0;
+}
+.console-actions {
+  margin-top: 12px;
+}
+.console-result .console-heading,
+.console-editor {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.console-editor textarea {
+  margin-top: 12px;
+}
+.console-result [role="status"] {
+  color: var(--teal);
+  font-size: 13px;
+}
+.console-result pre {
+  background: #112339;
+  color: #daecff;
+  border-color: #112339;
+}
+@media (max-width: 1080px) {
+  .console-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .console-result pre {
+    min-height: 115px;
+    height: auto;
+  }
+  .console-editor textarea {
+    min-height: 230px;
+    height: 30vh;
+    margin: 0;
+  }
 }

@@ -1,65 +1,305 @@
-body:has(.surface-dialog[open]) { overflow: hidden }
-.surface-dialog { max-width:calc(100vw - 32px); max-height:94dvh; background:var(--paper,#fff); color:var(--ink); border:0; border-radius:16px; padding:0; box-shadow:0 24px 84px #091e3b42; margin:auto }
-.surface-dialog::backdrop { background:#0b1c3366; backdrop-filter:blur(3px) }
-.surface-dialog .modal { border:0; box-shadow:none; max-width:100%; max-height:none; overflow:visible }
-.surface-dialog .modal-head { padding:18px 24px; background:var(--paper,#fff) }
-.surface-dialog .modal-head h2 { font-size:21px; margin:3px 0 0 }
-.surface-dialog .editor-tabs { position:sticky; top:0; background:var(--paper,#fff); z-index:2; display:flex; align-items:center; gap:18px; padding:0 24px; border-bottom:1px solid var(--line); flex-wrap:wrap }
-.editor-tabs button { color:var(--muted); padding:12px 0; border:0; font:600 14px system-ui; background:none; border-bottom:2px solid transparent }
-.editor-tabs button[aria-pressed=true] { color:var(--accent,#205ccd); border-color:currentColor }
-.editor-tabs span { font-size:13px; color:var(--teal,#047868); margin-left:auto }
-.surface-dialog .resume-workspace { grid-template-columns:minmax(235px,1fr) minmax(0,2fr); padding:20px 24px; align-items:start; min-height:min(60vh,540px) }
-.surface-dialog .resume-inputs { display:contents }
-.surface-dialog .application-editor,.surface-dialog .company-application-list { padding:0; border:0 }
-.surface-dialog .company-application-list { position:sticky; top:64px }
-.surface-dialog .application-editor-fields,.surface-dialog .role-meta[open] { display:grid; gap:13px }
-.surface-dialog .application-editor-fields { padding-top:14px }
-.surface-dialog .role-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
-.surface-dialog .application-editor-fields label,.surface-dialog .resume-output label,.surface-dialog .form-grid label { font-size:13px; font-weight:600; color:var(--ink); text-transform:none; letter-spacing:normal }
-.surface-dialog :is(.application-editor-fields,.resume-output,.form-grid) :is(input:not([type=checkbox]),select,textarea) { line-height:1.5; font-family:inherit; font-size:14px; font-weight:400; text-transform:none; padding:9px 11px; color:var(--ink); border:1px solid var(--line); border-radius:8px; background:var(--soft,#f8fafc) }
-.surface-dialog :is(input,select,textarea,button):focus-visible { outline:2px solid var(--accent,#2461c6); outline-offset:1px }
-.surface-dialog .application-editor-fields>.resume-actions { position:sticky; bottom:0; padding:12px 0; background:var(--paper,#fff); border-top:1px solid var(--line) }
-.surface-dialog summary { cursor:pointer; font-weight:600; font-size:14px }
-.surface-dialog .role-meta summary,.unknown-role summary { color:var(--muted); font-weight:500; font-size:13px }
-.surface-dialog .application-detail-button strong { font-size:14px; overflow-wrap:anywhere }
-.surface-dialog .application-detail-button :is(span,small) { font-size:12px }
-.surface-dialog .company-application-rows { max-height:48dvh }
-.surface-dialog .inline-error { margin:12px 20px; position:sticky; top:46px; z-index:1 }
-.surface-dialog .pdf-preview { width:min(960px,90vw); height:88dvh; max-width:none; display:flex;flex-direction:column }
-.surface-dialog iframe { flex:1; min-height:0; width:100%;border:0 }
-@media(max-width:800px) {
- .surface-dialog.workspace-dialog,.surface-dialog.preview-dialog { max-width:100vw; max-height:100dvh; width:100%;height:100dvh;border-radius:0 }
- .surface-dialog .company-resume-modal { width:100%;max-height:none }
- .surface-dialog .resume-workspace { grid-template-columns:minmax(0,1fr);padding:16px;gap:20px }
- .surface-dialog .company-application-list { position:static }
- .surface-dialog .company-application-rows { max-height:154px }
- .surface-dialog .role-grid { grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)) }
- .surface-dialog .editor-tabs { gap:12px;padding:0 16px }
- .surface-dialog .modal-head { padding:16px }
- .surface-dialog .pdf-preview { width:100%;height:100dvh }
+body:has(.surface-dialog[open]) {
+  overflow: hidden;
+}
+.surface-dialog {
+  max-width: calc(100vw - 32px);
+  max-height: 94dvh;
+  background: var(--paper, #fff);
+  color: var(--ink);
+  border: 0;
+  border-radius: 16px;
+  padding: 0;
+  box-shadow: 0 24px 84px #091e3b42;
+  margin: auto;
+}
+.surface-dialog::backdrop {
+  background: #0b1c3366;
+  backdrop-filter: blur(3px);
+}
+.surface-dialog .modal {
+  border: 0;
+  box-shadow: none;
+  max-width: 100%;
+  max-height: none;
+  overflow: visible;
+}
+.surface-dialog .modal-head {
+  padding: 18px 24px;
+  background: var(--paper, #fff);
+}
+.surface-dialog .modal-head h2 {
+  font-size: 21px;
+  margin: 3px 0 0;
+}
+.surface-dialog .editor-tabs {
+  position: sticky;
+  top: 0;
+  background: var(--paper, #fff);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.editor-tabs button {
+  color: var(--muted);
+  padding: 12px 0;
+  border: 0;
+  font: 600 14px system-ui;
+  background: none;
+  border-bottom: 2px solid transparent;
+}
+.editor-tabs button[aria-pressed="true"] {
+  color: var(--accent, #205ccd);
+  border-color: currentColor;
+}
+.editor-tabs span {
+  font-size: 13px;
+  color: var(--teal, #047868);
+  margin-left: auto;
+}
+.surface-dialog .resume-workspace {
+  grid-template-columns: minmax(235px, 1fr) minmax(0, 2fr);
+  padding: 20px 24px;
+  align-items: start;
+  min-height: min(60vh, 540px);
+}
+.surface-dialog .resume-inputs {
+  display: contents;
+}
+.surface-dialog .application-editor,
+.surface-dialog .company-application-list {
+  padding: 0;
+  border: 0;
+}
+.surface-dialog .company-application-list {
+  position: sticky;
+  top: 64px;
+}
+.surface-dialog .application-editor-fields,
+.surface-dialog .role-meta[open] {
+  display: grid;
+  gap: 13px;
+}
+.surface-dialog .application-editor-fields {
+  padding-top: 14px;
+}
+.surface-dialog .role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.surface-dialog .application-editor-fields label,
+.surface-dialog .resume-output label,
+.surface-dialog .form-grid label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.surface-dialog
+  :is(.application-editor-fields, .resume-output, .form-grid)
+  :is(input:not([type="checkbox"]), select, textarea) {
+  line-height: 1.5;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  text-transform: none;
+  padding: 9px 11px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft, #f8fafc);
+}
+.surface-dialog :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid var(--accent, #2461c6);
+  outline-offset: 1px;
+}
+.surface-dialog .application-editor-fields > .resume-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0;
+  background: var(--paper, #fff);
+  border-top: 1px solid var(--line);
+}
+.surface-dialog summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.surface-dialog .role-meta summary,
+.unknown-role summary {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+.surface-dialog .application-detail-button strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.surface-dialog .application-detail-button :is(span, small) {
+  font-size: 12px;
+}
+.surface-dialog .company-application-rows {
+  max-height: 48dvh;
+}
+.surface-dialog .inline-error {
+  margin: 12px 20px;
+  position: sticky;
+  top: 46px;
+  z-index: 1;
+}
+.surface-dialog .pdf-preview {
+  width: min(960px, 90vw);
+  height: 88dvh;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+}
+.surface-dialog iframe {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+}
+@media (max-width: 800px) {
+  .surface-dialog.workspace-dialog,
+  .surface-dialog.preview-dialog {
+    max-width: 100vw;
+    max-height: 100dvh;
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .surface-dialog .company-resume-modal {
+    width: 100%;
+    max-height: none;
+  }
+  .surface-dialog .resume-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    gap: 20px;
+  }
+  .surface-dialog .company-application-list {
+    position: static;
+  }
+  .surface-dialog .company-application-rows {
+    max-height: 154px;
+  }
+  .surface-dialog .role-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  }
+  .surface-dialog .editor-tabs {
+    gap: 12px;
+    padding: 0 16px;
+  }
+  .surface-dialog .modal-head {
+    padding: 16px;
+  }
+  .surface-dialog .pdf-preview {
+    width: 100%;
+    height: 100dvh;
+  }
 }
 
-.attach-pdf { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:16px; background:var(--tint); border-radius:10px; overflow-wrap:anywhere }
-.attach-pdf p { color:var(--muted); font-size:13px; margin:4px 0 0 }
-.surface-dialog .resume-workspace .resume-actions .button { padding:9px 14px; font:600 14px/1.45 "Segoe UI",system-ui,sans-serif }
-.surface-dialog .resume-output .helper-text { font-size:13px; line-height:1.5; overflow-wrap:anywhere }
-
-.surface-dialog .editor-tabs .tab-close { display:grid; place-items:center; margin-left:auto; border:1px solid var(--line); border-radius:8px; width:36px; height:36px; color:var(--ink); padding:0 }
-.surface-dialog .editor-tabs .tab-close:hover { background:var(--soft) }
-.surface-dialog .editor-tabs span+.tab-close { margin-left:0 }
-.surface-dialog .company-resume-modal>.modal-head { padding-block:14px; border-bottom:0 }
-.surface-dialog .resume-workspace[data-section=application] .company-application-row { grid-template-columns:minmax(0,1fr) }
-.surface-dialog .resume-workspace[data-section=application] .application-detail-button { width:100% }
-@media(max-width:540px){
- .surface-dialog .editor-tabs span { order:4; width:100%; margin-top:-6px; padding:0 0 6px }
- .surface-dialog .editor-tabs span+.tab-close { margin-left:auto }
- .surface-dialog .role-grid :is(input,select) { min-width:0; width:100% }
+.attach-pdf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px;
+  background: var(--tint);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.attach-pdf p {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+.surface-dialog .resume-workspace .resume-actions .button {
+  padding: 9px 14px;
+  font:
+    600 14px/1.45 "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+.surface-dialog .resume-output .helper-text {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-.surface-dialog .company-resume-version strong { font-size:14px }
-.surface-dialog .company-resume-version small,.surface-dialog .resume-usage { font-size:13px; line-height:1.55 }
-.surface-dialog .resume-version-actions button { min-height:35px; font-size:13px; padding:7px 10px }
-.surface-dialog .resume-version-actions button:not(:disabled):hover { background:var(--tint) }
-.surface-dialog .resume-refinement textarea[spellcheck=false] { font-family:Consolas,monospace; font-size:13px }
-.surface-dialog .company-application-row.active { border-left:3px solid var(--accent) }
-.surface-dialog .pdf-preview h2 { overflow-wrap:anywhere }
+.surface-dialog .editor-tabs .tab-close {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  color: var(--ink);
+  padding: 0;
+}
+.surface-dialog .editor-tabs .tab-close:hover {
+  background: var(--soft);
+}
+.surface-dialog .editor-tabs span + .tab-close {
+  margin-left: 0;
+}
+.surface-dialog .company-resume-modal > .modal-head {
+  padding-block: 14px;
+  border-bottom: 0;
+}
+.surface-dialog .resume-workspace[data-section="application"] .company-application-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.surface-dialog .resume-workspace[data-section="application"] .application-detail-button {
+  width: 100%;
+}
+@media (max-width: 540px) {
+  .surface-dialog .editor-tabs span {
+    order: 4;
+    width: 100%;
+    margin-top: -6px;
+    padding: 0 0 6px;
+  }
+  .surface-dialog .editor-tabs span + .tab-close {
+    margin-left: auto;
+  }
+  .surface-dialog .role-grid :is(input, select) {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+.surface-dialog .company-resume-version strong {
+  font-size: 14px;
+}
+.surface-dialog .company-resume-version small,
+.surface-dialog .resume-usage {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.surface-dialog .resume-version-actions button {
+  min-height: 35px;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+.surface-dialog .resume-version-actions button:not(:disabled):hover {
+  background: var(--tint);
+}
+.surface-dialog .resume-refinement textarea[spellcheck="false"] {
+  font-family: Consolas, monospace;
+  font-size: 13px;
+}
+.surface-dialog .company-application-row.active {
+  border-left: 3px solid var(--accent);
+}
+.surface-dialog .pdf-preview h2 {
+  overflow-wrap: anywhere;
+}

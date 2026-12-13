@@ -1,5 +1,15 @@
 import { Companies } from "./components/Companies";
-import { Building2, BriefcaseBusiness, Plus, Database, Settings2, SquareTerminal, BarChart3, FileText, Radar } from "lucide-react";
+import {
+  Building2,
+  BriefcaseBusiness,
+  Plus,
+  Database,
+  Settings2,
+  SquareTerminal,
+  BarChart3,
+  FileText,
+  Radar,
+} from "lucide-react";
 import { CompanyPicker, type OpenCompany } from "./components/Workspace";
 import { Applications, allRoles } from "./components/Applications";
 import { ResumeStudio } from "./components/ResumeStudio";
@@ -12,8 +22,14 @@ import { ResumeModal } from "./components/ResumeModal";
 import { JsonConsole } from "./components/JsonConsole";
 import { Settings } from "./components/Settings";
 import type {
-  AiSettings, Analytics, Application, Company, CompanyUpdate,
-  FeatureStatus, GeneratedResume, ResumeProfile,
+  AiSettings,
+  Analytics,
+  Application,
+  Company,
+  CompanyUpdate,
+  FeatureStatus,
+  GeneratedResume,
+  ResumeProfile,
 } from "./types";
 
 type Page = "applications" | "overview" | "settings" | "analytics" | "resume" | "console";
@@ -21,25 +37,35 @@ type Page = "applications" | "overview" | "settings" | "analytics" | "resume" | 
 export default function App() {
   const [page, setPage] = useState<Page>(() => {
     const saved = location.hash.slice(1);
-    return ["applications","overview","analytics","console","resume","settings"].includes(saved) ? saved as Page : "applications";
+    return ["applications", "overview", "analytics", "console", "resume", "settings"].includes(saved)
+      ? (saved as Page)
+      : "applications";
   });
-  const [roleFilter,setRoleFilter] = useState(allRoles);
-  const [picker,setPicker] = useState(false);
-  const [options,setOptions] = useState<Parameters<OpenCompany>[1]>({});
-  const open: OpenCompany = (company, next={}) => { setOptions(next); setResumeCompany(company); };
-  const navigate = (next: Page) => {
-    if(page!==next) location.hash=next;
-    setPage(next); window.scrollTo({top:0});
+  const [roleFilter, setRoleFilter] = useState(allRoles);
+  const [picker, setPicker] = useState(false);
+  const [options, setOptions] = useState<Parameters<OpenCompany>[1]>({});
+  const open: OpenCompany = (company, next = {}) => {
+    setOptions(next);
+    setResumeCompany(company);
   };
-  useEffect(()=>{
-    const change=()=>{
-      const page=location.hash.slice(1);
-      setPage(["applications","overview","analytics","console","resume","settings"].includes(page) ? page as Page : "applications");
-      window.scrollTo({top:0});
+  const navigate = (next: Page) => {
+    if (page !== next) location.hash = next;
+    setPage(next);
+    window.scrollTo({ top: 0 });
+  };
+  useEffect(() => {
+    const change = () => {
+      const page = location.hash.slice(1);
+      setPage(
+        ["applications", "overview", "analytics", "console", "resume", "settings"].includes(page)
+          ? (page as Page)
+          : "applications",
+      );
+      window.scrollTo({ top: 0 });
     };
-    window.addEventListener("hashchange",change);
-    return ()=>window.removeEventListener("hashchange",change);
-  },[]);
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
 
   const generationTasks = useSyncExternalStore(subscribeGeneration, getGenerationTasks);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -56,7 +82,11 @@ export default function App() {
 
   const load = async () => {
     try {
-      const [data, profileData, settingsData] = await Promise.all([api.workspace(), api.profile(), api.aiSettings()]);
+      const [data, profileData, settingsData] = await Promise.all([
+        api.workspace(),
+        api.profile(),
+        api.aiSettings(),
+      ]);
       if (loading && !location.hash && !data.applications.length) setPage("overview");
       setApplications(data.applications);
       setCompanies(data.companies);
@@ -66,51 +96,192 @@ export default function App() {
       setFeatures({ ai_enabled: true, ai_configured: !!(settingsData.api_key && settingsData.model) });
       setSettings(settingsData);
       setError("");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load InternRadar"); }
-    finally { setLoading(false); }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load InternRadar");
+    } finally {
+      setLoading(false);
+    }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   const updateCompany = async (company: Company, data: CompanyUpdate) => {
     const updated = await api.updateCompany(company.id, data);
-    setCompanies(current => current.map(item => item.id === updated.id ? updated : item));
-
+    setCompanies((current) => current.map((item) => (item.id === updated.id ? updated : item)));
   };
-  if (loading) return <div className="app-state"><Radar className="spin" size={34} /><strong>Loading InternRadar...</strong></div>;
-  if (error || !analytics || !profile || !settings) return <div className="app-state"><Radar size={34} /><strong>Unable to load local data</strong><p>{error}</p><button className="button primary" onClick={load}>Try again</button></div>;
+  if (loading)
+    return (
+      <div className="app-state">
+        <Radar className="spin" size={34} />
+        <strong>Loading InternRadar...</strong>
+      </div>
+    );
+  if (error || !analytics || !profile || !settings)
+    return (
+      <div className="app-state">
+        <Radar size={34} />
+        <strong>Unable to load local data</strong>
+        <p>{error}</p>
+        <button className="button primary" onClick={load}>
+          Try again
+        </button>
+      </div>
+    );
 
   const nav = [
-    ["applications", BriefcaseBusiness, "Applications"], ["overview", Building2, "Companies"],
-    ["analytics", BarChart3, "Analytics"], ["resume", FileText, "Resume"],
-    ["console", SquareTerminal, "Console"], ["settings", Settings2, "Settings"],
+    ["applications", BriefcaseBusiness, "Applications"],
+    ["overview", Building2, "Companies"],
+    ["analytics", BarChart3, "Analytics"],
+    ["resume", FileText, "Resume"],
+    ["console", SquareTerminal, "Console"],
+    ["settings", Settings2, "Settings"],
   ] as const;
-  const caption = page === "applications" ? analytics.total_applications + " submitted · " + (applications.length-analytics.total_applications) + (applications.length - analytics.total_applications === 1 ? " draft" : " drafts")
-    : page === "overview" ? companies.filter(c => c.is_favourite).length + " saved · " + analytics.applied_count + " applied" : "";
-  return <div className="desk">
-    <aside className="rail">
-      <div className="wordmark"><span><Radar size={23}/></span>InternRadar</div>
-      <nav aria-label="Workspace">
-        {nav.map(([id,Icon,label]) => <button key={id} aria-current={page===id?"page":undefined} onClick={()=>navigate(id)}>
-          <Icon size={18}/><span>{label}</span>
-        </button>)}
-      </nav>
-      <button className="storage" onClick={()=>navigate("settings")}><Database size={17}/><span>Local storage<small>Manage backups</small></span></button>
-    </aside>
-    <main>
-      <header className="desk-title">
-        <div><h1>{nav.find(([id])=>id===page)?.[2]}</h1>{caption && <p>{caption}</p>}</div>
-        {(page==="applications"||page==="overview") && <button className="button primary" onClick={()=>setPicker(true)}><Plus size={17}/> Add application</button>}
-      </header>
-    <div aria-live="polite" className="generation-status-list">{generationTasks.map(task => <div className="compiler-note" key={task.companyId}><button className="button ghost compact-button" onClick={() => { const company = companies.find(item => item.id === task.companyId); if (company) open(company,{showResumes:true}); }}>{task.companyName}: {task.status === "running" ? "Generating resume..." : task.status === "completed" ? "Resume ready" : "Generation failed"}</button>{task.status !== "running" && <button className="button ghost compact-button" aria-label={`Dismiss generation status for ${task.companyName}`} onClick={() => dismissGeneration(task.companyId)}>Dismiss</button>}</div>)}</div>
-    {page === "applications" && <Applications apps={applications} companies={companies} resumes={resumes} open={open}
-      add={()=>setPicker(true)} refresh={load} filter={roleFilter} setFilter={setRoleFilter} />}
-    {page === "settings" && <Settings settings={settings} profile={profile} count={applications.length} resumes={resumes} refresh={load} generating={generationTasks.some(task=>task.status==="running")}/>}
-    {page === "overview" && <Companies companies={companies} apps={applications} update={updateCompany} edit={setEditing} open={open}/>}
-    {page === "analytics" && <AnalyticsPage analytics={analytics} apps={applications} show={stage=>{
-      setRoleFilter({...allRoles,stage}); navigate("applications");
-    }}/>}
-    {page === "console" && <JsonConsole onSaved={load} />}
-    {page === "resume" && <ResumeStudio profile={profile} resumes={resumes} apps={applications} companies={companies} open={open} refresh={load} save={async data => setProfile(await api.updateProfile(data))} />}</main>
-    {picker && <CompanyPicker companies={companies} open={open} close={()=>setPicker(false)}/>}
-    {editing && <CompanyModal company={editing} onClose={() => setEditing(null)} onSave={data => updateCompany(editing, data)} />}{resumeCompany && <ResumeModal {...options} company={resumeCompany} features={features} onClose={() => setResumeCompany(null)} onSaved={load} />}</div>;
+  const caption =
+    page === "applications"
+      ? analytics.total_applications +
+        " submitted · " +
+        (applications.length - analytics.total_applications) +
+        (applications.length - analytics.total_applications === 1 ? " draft" : " drafts")
+      : page === "overview"
+        ? companies.filter((c) => c.is_favourite).length + " saved · " + analytics.applied_count + " applied"
+        : "";
+  return (
+    <div className="desk">
+      <aside className="rail">
+        <div className="wordmark">
+          <span>
+            <Radar size={23} />
+          </span>
+          InternRadar
+        </div>
+        <nav aria-label="Workspace">
+          {nav.map(([id, Icon, label]) => (
+            <button key={id} aria-current={page === id ? "page" : undefined} onClick={() => navigate(id)}>
+              <Icon size={18} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        <button className="storage" onClick={() => navigate("settings")}>
+          <Database size={17} />
+          <span>
+            Local storage<small>Manage backups</small>
+          </span>
+        </button>
+      </aside>
+      <main>
+        <header className="desk-title">
+          <div>
+            <h1>{nav.find(([id]) => id === page)?.[2]}</h1>
+            {caption && <p>{caption}</p>}
+          </div>
+          {(page === "applications" || page === "overview") && (
+            <button className="button primary" onClick={() => setPicker(true)}>
+              <Plus size={17} /> Add application
+            </button>
+          )}
+        </header>
+        <div aria-live="polite" className="generation-status-list">
+          {generationTasks.map((task) => (
+            <div className="compiler-note" key={task.companyId}>
+              <button
+                className="button ghost compact-button"
+                onClick={() => {
+                  const company = companies.find((item) => item.id === task.companyId);
+                  if (company) open(company, { showResumes: true });
+                }}
+              >
+                {task.companyName}:{" "}
+                {task.status === "running"
+                  ? "Generating resume..."
+                  : task.status === "completed"
+                    ? "Resume ready"
+                    : "Generation failed"}
+              </button>
+              {task.status !== "running" && (
+                <button
+                  className="button ghost compact-button"
+                  aria-label={`Dismiss generation status for ${task.companyName}`}
+                  onClick={() => dismissGeneration(task.companyId)}
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        {page === "applications" && (
+          <Applications
+            apps={applications}
+            companies={companies}
+            resumes={resumes}
+            open={open}
+            add={() => setPicker(true)}
+            refresh={load}
+            filter={roleFilter}
+            setFilter={setRoleFilter}
+          />
+        )}
+        {page === "settings" && (
+          <Settings
+            settings={settings}
+            profile={profile}
+            count={applications.length}
+            resumes={resumes}
+            refresh={load}
+            generating={generationTasks.some((task) => task.status === "running")}
+          />
+        )}
+        {page === "overview" && (
+          <Companies
+            companies={companies}
+            apps={applications}
+            update={updateCompany}
+            edit={setEditing}
+            open={open}
+          />
+        )}
+        {page === "analytics" && (
+          <AnalyticsPage
+            analytics={analytics}
+            apps={applications}
+            show={(stage) => {
+              setRoleFilter({ ...allRoles, stage });
+              navigate("applications");
+            }}
+          />
+        )}
+        {page === "console" && <JsonConsole onSaved={load} />}
+        {page === "resume" && (
+          <ResumeStudio
+            profile={profile}
+            resumes={resumes}
+            apps={applications}
+            companies={companies}
+            open={open}
+            refresh={load}
+            save={async (data) => setProfile(await api.updateProfile(data))}
+          />
+        )}
+      </main>
+      {picker && <CompanyPicker companies={companies} open={open} close={() => setPicker(false)} />}
+      {editing && (
+        <CompanyModal
+          company={editing}
+          onClose={() => setEditing(null)}
+          onSave={(data) => updateCompany(editing, data)}
+        />
+      )}
+      {resumeCompany && (
+        <ResumeModal
+          {...options}
+          company={resumeCompany}
+          features={features}
+          onClose={() => setResumeCompany(null)}
+          onSaved={load}
+        />
+      )}
+    </div>
+  );
 }
