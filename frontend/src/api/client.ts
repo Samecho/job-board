@@ -781,15 +781,27 @@ async function prepareBackup(file: File) {
     || !Array.isArray(data.console_requests ?? [])) {
     throw new Error("Incomplete backup. Choose an original InternRadar export.");
   }
+  // Run the same migration the app will use after restore, before clearing any store.
+  try {
+    const profile = migrateProfileData(data.resume_profile as unknown as Record<string, unknown>);
+    if (![profile.education, profile.workExperiences, profile.researchExperiences, profile.projects,
+        profile.certifications ?? []].every(list => Array.isArray(list) && list.every(item => item && typeof item === "object"))) throw new Error();
+  } catch {
+    throw new Error("Invalid resume profile in backup.");
+  }
   const validId = (n: number) => Number.isSafeInteger(n) && n > 0;
   const checkCompany = (n: number) => validId(n) && COMPANY_CATALOG.some(c => c.id === canonicalCompanyId(n));
   if (data.applications.some(a => !a || !validId(a.id) || !checkCompany(a.company_id)
-      || !stages.includes(a.application_stage) || typeof a.created_at !== "string"
+      || !stages.includes(a.application_stage) || typeof a.created_at !== "string" || typeof a.updated_at !== "string"
+      || (a.is_draft != null && typeof a.is_draft !== "boolean")
+      || (a.stage_history != null && (!Array.isArray(a.stage_history) || a.stage_history.some(stage => !stages.includes(stage))))
+      || [a.due_date,a.assessment_deadline,a.submitted_at,a.requisition_id,a.next_action].some(value => value != null && typeof value !== "string")
       || [a.job_title, a.notes, a.job_description].some(value => typeof value !== "string"))
     || data.company_states.some(c => !c || !checkCompany(c.company_id))
     || new Set(data.applications.map(a => a.id)).size !== data.applications.length
-    || data.resume_versions.some(v => !v || !validId(Number(v.id)) || !checkCompany(v.company_id) || typeof v.created_at !== "string")
+    || data.resume_versions.some(v => !v || typeof v.id !== "number" || !validId(v.id) || !checkCompany(v.company_id) || typeof v.created_at !== "string")
     || new Set(data.resume_versions.map(v => v.id)).size !== data.resume_versions.length
+    || data.console_requests?.some(r => !r || typeof r.request_id !== "string" || !r.request_id)
     || data.applications.some(a => a.assigned_resume_version_id && !data.resume_versions!.some(v =>
       v.id === a.assigned_resume_version_id && canonicalCompanyId(v.company_id) === canonicalCompanyId(a.company_id)))) {
     throw new Error("Invalid or inconsistent records in backup.");

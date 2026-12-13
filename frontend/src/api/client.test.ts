@@ -68,6 +68,20 @@ describe("resume version persistence", () => {
     await expect(api.importBackup(new File([await makeZip({ "data.json": "{}" })], "bad.zip"))).rejects.toThrow(/Incomplete/);
     expect(await api.applications()).toEqual([app]);
   });
+  it("refuses damaged downloads and unreadable profiles before replacing any data", async () => {
+    const app = await api.createApplication({ company_id: 1, job_title: "Original", job_description: "", notes: "" });
+    const archive = await api.exportBackup();
+    const restore = (blob:Blob) => api.importBackup(new File([blob],"restore.zip"));
+    await expect(restore(archive.slice(0,-1))).rejects.toThrow(/Incomplete ZIP/);
+    const corrupt = new Uint8Array(await archive.arrayBuffer());
+    corrupt[42] ^= 1;
+    await expect(restore(new Blob([corrupt]))).rejects.toThrow(/checksum/);
+    const data = JSON.parse(await (await readStoreZip(archive))["data.json"].text());
+    data.applications = [];
+    data.resume_profile.workExperiences = [{}];
+    await expect(restore(await makeZip({"data.json":JSON.stringify(data)}))).rejects.toThrow(/profile/);
+    expect(await api.applications()).toEqual([app]);
+  });
   it("keeps drafts out of company and stage totals until submission and rejects duplicate requisitions", async () => {
     const data = { company_id: 1, job_title: "Developer", job_description: "", notes: "", is_draft: true, requisition_id: "ENG-3" };
     const app = await api.createApplication(data);

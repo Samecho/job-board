@@ -55,7 +55,7 @@ export function downloadBlob(blob: Blob, name: string) {
 
 export async function readStoreZip(blob: Blob): Promise<Record<string, Blob>> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  const files: Record<string, Blob> = {};
+  const files: Record<string, Blob> = Object.create(null);
   let offset = 0;
   const read32 = (at: number) => bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24);
   const read16 = (at: number) => bytes[at] | (bytes[at + 1] << 8);
@@ -72,6 +72,13 @@ export async function readStoreZip(blob: Blob): Promise<Record<string, Blob>> {
     if (crc32(content) !== (read32(offset + 14) >>> 0)) throw new Error("Backup checksum mismatch. Choose another copy.");
     files[name] = new Blob([content]);
     offset = start + size;
+  }
+  // Original InternRadar exports end with a central directory and a 22-byte footer.
+  // A missing footer can otherwise make a truncated download appear usable.
+  const footer = bytes.length - 22;
+  if (footer < offset || read32(footer) !== 0x06054b50 || read32(footer + 16) !== offset ||
+      read32(footer + 12) !== footer - offset || read16(footer + 10) !== Object.keys(files).length) {
+    throw new Error("Incomplete ZIP. Choose an original InternRadar backup.");
   }
   return files;
 }
