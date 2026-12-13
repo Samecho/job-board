@@ -1,8 +1,9 @@
+import { executeConsoleCommand } from "../api/console";
 import { Dialog } from "./Dialog";
 import { dateKey, stageOf, webLink } from "../lib/tracker";
 import { getGenerationTasks, subscribeGeneration, runResumeGeneration } from "../lib/resumeGeneration";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Download, Eye, FileCode2, Sparkles, Trash2, X } from "lucide-react";
+import { Download, Upload, Eye, FileCode2, Sparkles, Trash2, X } from "lucide-react";
 import { api } from "../api/client";
 import { asPdfBlob, downloadBlob } from "../lib/resumeFiles";
 import { APPLICATION_STAGES, APPLICATION_MILESTONES, applicationHistory } from "../lib/applicationStages";
@@ -36,6 +37,7 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
   const [form, setForm] = useState(() => applicationForm());
   const [section, setSection] = useState(showResumes ? "resumes" : "application");
   const [feedback, setFeedback] = useState("");
+  const pdfInput = useRef<HTMLInputElement>(null);
   const firstLoad = useRef(true);
   const [resumeName, setResumeName] = useState("");
   const [extraInstructions, setExtraInstructions] = useState("");
@@ -61,6 +63,7 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
   const visibleApps = apps;
   const targets = targetIds.filter(id => visibleApps.some(app => app.id === id));
   const selected = apps.find(app => app.id === selectedId) || null;
+  const recipients = targets.length ? targets : selected ? [selected.id] : [];
   const tasks = useSyncExternalStore(subscribeGeneration, getGenerationTasks);
   const task = tasks.find(item => item.companyId === company.id);
   const generating = task?.status === "running";
@@ -95,7 +98,13 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
       return kept;
     });
   };
-  useEffect(() => { load(selectedId ?? task?.applicationId ?? null).catch(reason => setError(String(reason))); }, [company.id, task]);
+  useEffect(() => {
+    if (firstLoad.current || task?.status === "completed") {
+      load(selectedId ?? task?.applicationId ?? null).catch(reason => {
+        setLoading(false); setError(String(reason));
+      });
+    }
+  }, [company.id, task]);
   useEffect(() => {
     setEditing(null);
     setForm(applicationForm(selected ?? undefined));
@@ -116,7 +125,7 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
     return "";
   };
   const mutate = async (action: () => Promise<unknown>, nextId = selectedId) => {
-    if (dirty && !canLeave()) return;
+    if (!canLeave()) return;
     setBusy("save"); setError(""); setFeedback("");
     try { await action(); await load(nextId); await onSaved(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Update failed"); }
@@ -142,15 +151,25 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
     setSelectedId(null); setTargetIds([]); setEditing(null); setForm(applicationForm());
     setSection("application"); setFeedback(""); setError("");
   };
+  const attachPdf = (file: File) => {
+    if (!recipients.length) return;
+    const replaced = apps.filter(a => recipients.includes(a.id) && a.assigned_resume_version_id);
+    if (replaced.length && !confirm("Change the assigned PDF for " + replaced.length + " role(s)? Previous files stay in Saved resumes.")) return;
+    const operation = {action:"import_resume", company_id:company.id, file:file.name, application_ids:recipients};
+    void mutate(async () => {
+      await executeConsoleCommand(JSON.stringify({action:"batch", request_id:crypto.randomUUID(), operations:[operation]}),[file]);
+      setFeedback("PDF assigned to " + recipients.length + (recipients.length === 1 ? " role" : " roles"));
+    });
+  };
   const generate = async () => {
     setError(""); setFeedback("");
     if (dirty && (!selected || (targets.length && !targets.includes(selected.id)))) {
       setError("Save your role before generating a resume for a different selection."); return;
     }
     if (dirty && validate()) { setError(validate()); return; }
-    const ids = targets.length ? targets : selected ? [selected.id] : [];
+    const ids = recipients;
     await runResumeGeneration(company, async () => {
-      if (dirty) await saveRole();
+      if (dirty) { const saved = await saveRole(); await load(saved.id); }
       return ids[0];
     }, id => api.generateResumeVersion(id, extraInstructions, ids, resumeName));
     await onSaved();
@@ -261,8 +280,18 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
             </details>}
           </div>
           {section === "resumes" && <div className="resume-output">
+            <section className="attach-pdf">
+              <div><h3>Use an existing PDF</h3>
+                <p>{recipients.length ? "Assign to " + (targets.length ? targets.length + " selected" : selected?.job_title) : "Save or select a role first"} · Up to 10 MB</p>
+              </div>
+              <button className="button ghost" disabled={locked || !recipients.length} onClick={() => pdfInput.current?.click()}><Upload size={16}/> Attach PDF</button>
+              <input ref={pdfInput} hidden type="file" accept=".pdf,application/pdf" onChange={e => {
+                const file=e.target.files?.[0]; e.target.value="";
+                if(file) attachPdf(file);
+              }}/>
+            </section>
             <section className="resume-generation-panel">
-              <h3>Generate shared resume</h3>
+              <h3>Generate a resume</h3>
               <label>Resume name<input value={resumeName} disabled={locked} onChange={event => setResumeName(event.target.value)} placeholder={company.name + " Resume"} /></label>
               <label>Extra instructions<textarea rows={2} value={extraInstructions} disabled={locked} onChange={event => setExtraInstructions(event.target.value)} placeholder="Optional tailoring preferences" /></label>
               {!aiAvailable && <p className="helper-text">Set up your provider in Settings to generate resumes.</p>}
@@ -288,7 +317,7 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
                       <div><strong>Version {version.version_number}</strong><small>{new Date(version.created_at).toLocaleString()} / {version.provider} / {version.model}{version.reasoning_effort ? " / " + version.reasoning_effort : ""}{version.ai_usage ? " / est. $" + version.ai_usage.estimated_usd.toFixed(4) : ""}</small></div>
                       <p className="resume-usage">{assignedApps.length ? assignedApps.map(app => app.job_title || "Untitled role").join(", ") : "Not assigned"}</p>
                       <div className="resume-version-actions">
-                        <button disabled={locked || !targets.length} onClick={() => mutate(() => api.assignResumeApplications(company.id, version.id, targets))}>Use for selected ({targets.length})</button>
+                        <button disabled={locked || !recipients.length} onClick={() => mutate(() => api.assignResumeApplications(company.id, version.id, recipients))}>{targets.length ? "Use for selected (" + targets.length + ")" : "Use for this role"}</button>
                         <button disabled={locked || !selected || version.source === "uploaded"} title={version.source === "uploaded" ? "Uploaded PDF: upload a new version to make changes" : !selected ? "Open an application to refine this version" : ""} onClick={() => editVersion(version)}>Edit / AI refine</button>
                         <button onClick={() => preview(version)}><Eye size={13} /> Preview</button>
                         <button onClick={() => download(version, "pdf")}><Download size={13} /> PDF</button>
