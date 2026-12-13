@@ -305,6 +305,10 @@ try {
   await page.getByRole("button", { name: "Edit / AI refine", exact: true }).click();
   const editor = page.getByLabel("Structured resume content (JSON)");
   const edited = JSON.parse(await editor.inputValue());
+  await editor.fill("{invalid edit");
+  await button("Save manual edit as new version").click();
+  await page.getByRole("alert").waitFor();
+  if (await editor.inputValue() !== "{invalid edit") throw new Error("Invalid edit was lost");
   edited.header.location = "Vancouver, BC";
   await editor.fill(JSON.stringify(edited, null, 2));
   await page.getByRole("button", { name: "Save manual edit as new version", exact: true }).click();

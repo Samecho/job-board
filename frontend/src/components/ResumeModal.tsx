@@ -120,6 +120,12 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
   const dirtyEdit = editing && (editedContent !== JSON.stringify(editing.structured_resume, null, 2) || refineInstruction.trim());
   const canLeave = () => !(dirty || dirtyEdit) || confirm("Discard unsaved changes to this role or resume?");
   const close = () => { if (previewUrl) setPreviewUrl(""); else if (canLeave()) onClose(); };
+  useEffect(() => {
+    if (!dirty && !dirtyEdit) return;
+    const guard = (e:BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload",guard);
+    return () => window.removeEventListener("beforeunload",guard);
+  },[dirty, dirtyEdit]);
   const validate = () => {
     if (!form.job_title.trim()) return "Enter the job title first.";
     if (form.job_url && !webLink(form.job_url)) return "Enter a complete job URL, including https://.";
@@ -138,6 +144,8 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
     return selected ? api.updateApplication(selected.id, values) : api.createApplication({ company_id: company.id, ...values });
   };
   const saveApplication = async () => {
+    if (dirtyEdit && !confirm("Discard the unsaved resume edit and save this role?")) return;
+    if (form.is_draft && selected && !selected.is_draft && !confirm("Move this submitted role back to drafts? Its applied date and recorded milestones will be cleared.")) return;
     const message = validate();
     if (message) { setError(message); return; }
     setBusy("save"); setError(""); setFeedback("");
@@ -165,8 +173,9 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
   };
   const generate = async () => {
     setError(""); setFeedback("");
-    if (dirty && (!selected || (targets.length && !targets.includes(selected.id)))) {
-      setError("Save your role before generating a resume for a different selection."); return;
+    if (dirtyEdit) { setError("Save or cancel your resume edit first."); return; }
+    if (dirty && (form.is_draft !== !!selected?.is_draft || !selected || (targets.length && !targets.includes(selected.id)))) {
+      setError("Save your role on the Application tab before generating."); return;
     }
     if (dirty && validate()) { setError(validate()); return; }
     const ids = recipients;
@@ -196,19 +205,23 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
     if (selected && confirm("Delete application " + (selected.job_title || "Untitled") + "? Saved resumes will be kept.")) void mutate(() => api.deleteApplication(selected.id), null);
   };
   const editVersion = (version: ResumeVersionRead) => {
+    if (dirty) { setError("Save changes on the Application tab before editing this resume."); return; }
+    if (dirtyEdit && !canLeave()) return;
     setEditing(version); setEditedContent(JSON.stringify(version.structured_resume, null, 2)); setRefineInstruction(""); setError("");
   };
   const saveRefinement = async (ai: boolean) => {
     if (!editing || !selected) return;
+    if (dirty) { setError("Save your role before refining its resume."); return; }
     const applicationId = selected.id;
     setError("");
     if (ai) {
       await runResumeGeneration(company, async () => applicationId, id => api.refineResumeVersion(editing.id, id, editedContent, refineInstruction));
-      if (getGenerationTasks().find(item => item.companyId === company.id)?.status === "completed") setEditing(null);
+      if (getGenerationTasks().find(item => item.companyId === company.id)?.status !== "completed") return;
+      setEditing(null);
     } else {
       setBusy("refine");
       try { await api.refineResumeVersion(editing.id, applicationId, editedContent); setEditing(null); }
-      catch (reason) { setError(reason instanceof Error ? reason.message : "Refinement failed"); }
+      catch (reason) { setError(reason instanceof Error ? reason.message : "Refinement failed"); return; }
       finally { setBusy(""); }
     }
     await load(applicationId); await onSaved();
@@ -219,7 +232,7 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
       <section className="modal resume-modal company-resume-modal" onMouseDown={event => event.stopPropagation()} aria-label={company.name + " applications and resumes"}>
         <div className="modal-head"><div><span className="eyebrow">Applications & resumes</span><h2>{company.name}</h2></div></div>
         <div className="editor-tabs" ref={tabs}>
-          <button aria-pressed={section === "application"} onClick={() => setSection("application")}>Application</button>
+          <button aria-pressed={section === "application"} onClick={() => { if (!dirtyEdit || canLeave()) { setEditing(null); setSection("application"); } }}>Application</button>
           <button aria-pressed={section === "resumes"} onClick={() => setSection("resumes")}>Resumes ({versions.length})</button>
           {feedback && !dirty && <span role="status">{feedback}</span>}
           <button className="tab-close" aria-label="Close" onClick={close}><X size={18}/></button>
@@ -332,7 +345,7 @@ function CompanyResumeModal({ company, features, onClose, onSaved, initialId, st
                 </section>;
               })}
             </section>
-            {editing && selected && <section className="resume-refinement"><h3>Refine {versionLabel(editing)}</h3><p>Saves a new version for {selected.job_title || "this application"}. Other assignments stay unchanged.</p><label>Structured resume content (JSON)<textarea rows={18} spellCheck={false} value={editedContent} disabled={locked} onChange={event => setEditedContent(event.target.value)} /></label><label>AI refinement instruction<textarea rows={3} value={refineInstruction} disabled={locked} onChange={event => setRefineInstruction(event.target.value)} /></label><div className="resume-actions"><button className="button primary" disabled={locked} onClick={() => saveRefinement(false)}>{busy === "refine" ? "Compiling..." : "Save manual edit as new version"}</button><button className="button ghost" disabled={!aiAvailable || !refineInstruction.trim() || locked} onClick={() => saveRefinement(true)}>AI refine as new version</button><button className="button ghost" disabled={locked} onClick={() => setEditing(null)}>Cancel</button></div></section>}
+            {editing && selected && <section className="resume-refinement"><h3>Refine {versionLabel(editing)}</h3><p>Saves a new version for {selected.job_title || "this application"}. Other assignments stay unchanged.</p><label>Structured resume content (JSON)<textarea rows={18} spellCheck={false} value={editedContent} disabled={locked} onChange={event => setEditedContent(event.target.value)} /></label><label>AI refinement instruction<textarea rows={3} value={refineInstruction} disabled={locked} onChange={event => setRefineInstruction(event.target.value)} /></label><div className="resume-actions"><button className="button primary" disabled={locked} onClick={() => saveRefinement(false)}>{busy === "refine" ? "Compiling..." : "Save manual edit as new version"}</button><button className="button ghost" disabled={!aiAvailable || !refineInstruction.trim() || locked} onClick={() => saveRefinement(true)}>AI refine as new version</button><button className="button ghost" disabled={locked} onClick={() => { if (!dirtyEdit || canLeave()) setEditing(null); }}>Cancel</button></div></section>}
           </div>}
         </div>
       </section>

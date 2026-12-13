@@ -55,3 +55,11 @@ body:has(.surface-dialog[open]) { overflow: hidden }
  .surface-dialog .editor-tabs span+.tab-close { margin-left:auto }
  .surface-dialog .role-grid :is(input,select) { min-width:0; width:100% }
 }
+
+.surface-dialog .company-resume-version strong { font-size:14px }
+.surface-dialog .company-resume-version small,.surface-dialog .resume-usage { font-size:13px; line-height:1.55 }
+.surface-dialog .resume-version-actions button { min-height:35px; font-size:13px; padding:7px 10px }
+.surface-dialog .resume-version-actions button:not(:disabled):hover { background:var(--tint) }
+.surface-dialog .resume-refinement textarea[spellcheck=false] { font-family:Consolas,monospace; font-size:13px }
+.surface-dialog .company-application-row.active { border-left:3px solid var(--accent) }
+.surface-dialog .pdf-preview h2 { overflow-wrap:anywhere }
