@@ -2,7 +2,7 @@ import { compileResumeLatex } from "../lib/resumeLatex";
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { completeResume } from "../test/resumeFixtures";
-import { readStoreZip } from "../lib/resumeFiles";
+import { readStoreZip, makeZip } from "../lib/resumeFiles";
 
 vi.mock("../lib/resumeLatex", async importOriginal => {
   const actual = await importOriginal<typeof import("../lib/resumeLatex")>();
@@ -60,6 +60,14 @@ const profile = {
 };
 
 describe("resume version persistence", () => {
+  it("previews a complete archive and refuses incomplete restores without touching existing applications", async () => {
+    const app = await api.createApplication({ company_id: 1, job_title: "Keep", job_description: "", notes: "" });
+    const archive = new File([await api.exportBackup()], "ok.zip");
+    const plan = await api.prepareBackup(archive);
+    expect(plan).toMatchObject({ applications: 1, resumes: 0 });
+    await expect(api.importBackup(new File([await makeZip({ "data.json": "{}" })], "bad.zip"))).rejects.toThrow(/Incomplete/);
+    expect(await api.applications()).toEqual([app]);
+  });
   it("adds catalog companies without changing an existing application or company notes", async () => {
     const original = await api.createApplication({ company_id: 52, job_title: "Existing role", job_description: "Original JD", notes: "Original evidence" });
     await api.updateCompany(52, { notes: "Existing company note", is_favourite: true });

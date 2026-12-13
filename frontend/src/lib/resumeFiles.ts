@@ -66,7 +66,11 @@ export async function readStoreZip(blob: Blob): Promise<Record<string, Blob>> {
     const extraLength = read16(offset + 28);
     const name = new TextDecoder().decode(bytes.slice(offset + 30, offset + 30 + nameLength));
     const start = offset + 30 + nameLength + extraLength;
-    if (method === 0) files[name] = new Blob([bytes.slice(start, start + size)]);
+    if (method !== 0) throw new Error("Choose the original, uncompressed InternRadar ZIP.");
+    if (size < 0 || start + size > bytes.length || Object.prototype.hasOwnProperty.call(files, name)) throw new Error("Invalid backup entry.");
+    const content = bytes.subarray(start, start + size);
+    if (crc32(content) !== (read32(offset + 14) >>> 0)) throw new Error("Backup checksum mismatch. Choose another copy.");
+    files[name] = new Blob([content]);
     offset = start + size;
   }
   return files;

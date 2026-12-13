@@ -731,7 +731,7 @@ async function exportBackup() {
   return makeZip(files);
 }
 
-async function importBackup(file: File) {
+async function prepareBackup(file: File) {
   const files = await readStoreZip(file);
   const dataBlob = files["data.json"];
   if (!dataBlob) throw new Error("Backup is missing data.json");
@@ -749,10 +749,29 @@ async function importBackup(file: File) {
       tex_source?: string;
     }>;
   };
+  if (!data || !Array.isArray(data.applications) || !Array.isArray(data.resume_versions)
+    || !Array.isArray(data.company_states) || data.resume_profile?.id !== 1
+    || !Array.isArray(data.console_requests ?? [])) {
+    throw new Error("Incomplete backup. Choose an original InternRadar export.");
+  }
+  const validId = (n: number) => Number.isSafeInteger(n) && n > 0;
+  const checkCompany = (n: number) => validId(n) && COMPANY_CATALOG.some(c => c.id === canonicalCompanyId(n));
+  if (data.applications.some(a => !a || !validId(a.id) || !checkCompany(a.company_id)
+      || !stages.includes(a.application_stage) || typeof a.created_at !== "string"
+      || [a.job_title, a.notes, a.job_description].some(value => typeof value !== "string"))
+    || data.company_states.some(c => !c || !checkCompany(c.company_id))
+    || new Set(data.applications.map(a => a.id)).size !== data.applications.length
+    || data.resume_versions.some(v => !v || !validId(Number(v.id)) || !checkCompany(v.company_id) || typeof v.created_at !== "string")
+    || new Set(data.resume_versions.map(v => v.id)).size !== data.resume_versions.length
+    || data.applications.some(a => a.assigned_resume_version_id && !data.resume_versions!.some(v =>
+      v.id === a.assigned_resume_version_id && canonicalCompanyId(v.company_id) === canonicalCompanyId(a.company_id)))) {
+    throw new Error("Invalid or inconsistent records in backup.");
+  }
   const importedVersions = await Promise.all((data.resume_versions || []).map(async meta => {
     const { pdf_path: pdfPath, tex_path: texPath, docx_path: _legacyDocxPath, ...version } = meta;
     const pdfFile = pdfPath ? files[pdfPath] : undefined;
     if (!pdfFile) throw new Error(`Backup is missing resume PDF: ${pdfPath || "unknown path"}`);
+    if (await pdfFile.slice(0, 5).text() !== "%PDF-") throw new Error("Invalid resume PDF in backup.");
     const structuredResume = version.source === "uploaded" ? null : normalizeStoredStructuredResume(version.structured_resume);
     const texSource = texPath && files[texPath]
       ? await files[texPath].text()
@@ -768,7 +787,7 @@ async function importBackup(file: File) {
     };
   }));
 
-  await tx(["company_states", "resume_profile", "applications", "resume_versions", "console_requests"], "readwrite", async (_, transaction) => {
+  const restore = async () => tx(["company_states", "resume_profile", "applications", "resume_versions", "console_requests"], "readwrite", async (_, transaction) => {
     for (const store of ["company_states", "resume_profile", "applications", "resume_versions", "console_requests"]) await req(transaction.objectStore(store).clear());
     const importedStates = new Map<number, CompanyState>();
     for (const state of data.company_states || []) {
@@ -783,6 +802,11 @@ async function importBackup(file: File) {
     for (const version of importedVersions) await req(transaction.objectStore("resume_versions").put(version));
     for (const request of data.console_requests || []) await req(transaction.objectStore("console_requests").put(request));
   });
+  return { applications: data.applications.length, resumes: importedVersions.length, restore };
+}
+
+async function importBackup(file: File) {
+  await (await prepareBackup(file)).restore();
 }
 // Shared browser-local storage boundary; the console never exposes arbitrary DB operations.
 export { tx as databaseTransaction, req as databaseRequest };
@@ -870,5 +894,6 @@ export const api = {
   companyResumes: async (companyId: number) => (await resumeReads()).filter(item => item.company_id === companyId),
   deleteResume: deleteResumeVersion,
   exportBackup,
+  prepareBackup,
   importBackup,
 };
