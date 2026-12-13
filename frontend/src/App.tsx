@@ -221,9 +221,15 @@ export default function App() {
 
   const load = async () => {
     try {
-      const [companyData, analyticsData, profileData, resumeData, featureData, settingsData] = await Promise.all([api.companies(), api.analytics(), api.profile(), api.resumes(), api.features(), api.aiSettings()]);
-      setApplications(await api.applications());
-      setCompanies(companyData); setAnalytics(analyticsData); setProfile(profileData); setResumes(resumeData); setFeatures(featureData); setSettings(settingsData); setError("");
+      const [data, profileData, settingsData] = await Promise.all([api.workspace(), api.profile(), api.aiSettings()]);
+      setApplications(data.applications);
+      setCompanies(data.companies);
+      setAnalytics(data.analytics);
+      setProfile(profileData);
+      setResumes(data.resumes);
+      setFeatures({ ai_enabled: true, ai_configured: !!(settingsData.api_key && settingsData.model) });
+      setSettings(settingsData);
+      setError("");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load InternRadar"); }
     finally { setLoading(false); }
   };
@@ -232,7 +238,7 @@ export default function App() {
   const updateCompany = async (company: Company, data: CompanyUpdate) => {
     const updated = await api.updateCompany(company.id, data);
     setCompanies(current => current.map(item => item.id === updated.id ? updated : item));
-    setAnalytics(await api.analytics());
+
   };
   const quickApply = async (company: Company) => {
     if (company.application_count) { setResumeCompany(company); return; }

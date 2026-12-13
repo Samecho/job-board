@@ -64,9 +64,10 @@ function CompanyResumeModal({ company, features, onClose, onSaved }: {
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
   const load = async (nextId = selectedId) => {
     const revision = ++loadRevision.current;
-    const nextApps = await api.applications(company.id);
-    const nextVersions = await api.companyResumes(company.id);
-    const nextCompany = await api.company(company.id);
+    const data = await api.workspace();
+    const nextApps = data.applications.filter(a => a.company_id === company.id);
+    const nextVersions = data.resumes.filter(v => v.company_id === company.id);
+    const nextCompany = data.companies.find(c => c.id === company.id)!;
     if (companyRef.current !== company.id || revision !== loadRevision.current) return;
     setRecords(nextApps); setSavedVersions(nextVersions);
     setLoading(false);

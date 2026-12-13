@@ -333,16 +333,35 @@ function companyName(companyId: number) {
   return COMPANY_CATALOG.find(company => company.id === companyId)?.name || "Company";
 }
 
-async function companies(): Promise<Company[]> {
-  const [states, apps, resumeVersions] = await Promise.all([
-    all<CompanyState>("company_states"), applications(), versions(),
+async function workspace() {
+  const [states, apps, stored] = await tx(["company_states", "applications", "resume_versions"], "readonly", (_, t) =>
+    Promise.all([
+      req<CompanyState[]>(t.objectStore("company_states").getAll()),
+      req<Application[]>(t.objectStore("applications").getAll()),
+      req<StoredResumeVersion[]>(t.objectStore("resume_versions").getAll()),
+    ]));
+  apps.sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+  const records = stored.sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+  const items = companyRows(states, apps, records);
+  return { companies: items, applications: apps, analytics: summarize(items, apps, records),
+    resumes: resumeRows(records.map(hydrateResumeVersion), apps) };
+}
+
+async function companies() {
+  const [states, apps, stored] = await Promise.all([
+    all<CompanyState>("company_states"), applications(), all<StoredResumeVersion>("resume_versions"),
   ]);
+  return companyRows(states, apps, stored);
+}
+
+function companyRows(states: CompanyState[], apps: Application[], resumeVersions: StoredResumeVersion[]): Company[] {
   const stateMap = new Map(states.map(state => [state.company_id, state]));
   const appCounts = new Map<number, number>();
   const resumeCounts = new Map<number, number>();
   apps.forEach(app => appCounts.set(app.company_id, (appCounts.get(app.company_id) || 0) + 1));
+  const byId = new Map(apps.map(app => [app.id, app]));
   resumeVersions.forEach(version => {
-    const related = apps.filter(app => (version.application_ids ?? [version.application_id]).includes(app.id));
+    const related = (version.application_ids ?? [version.application_id]).flatMap(id => byId.get(id) ?? []);
     for (const companyId of new Set([version.company_id, ...related.map(app => app.company_id)])) resumeCounts.set(companyId, (resumeCounts.get(companyId) || 0) + 1);
   });
   return COMPANY_CATALOG.map(company => {
@@ -416,7 +435,10 @@ async function markCompanyStage(companyId: number, stage: ApplicationStage | nul
 }
 
 async function analytics(): Promise<Analytics> {
-  const [items, apps, resumeVersions] = await Promise.all([companies(), applications(), versions()]);
+  return (await workspace()).analytics;
+}
+
+function summarize(items: Company[], apps: Application[], resumeVersions: StoredResumeVersion[]): Analytics {
   const stageCounts = Object.fromEntries(stages.map(stage => [stage, 0])) as Record<ApplicationStage, number>;
   apps.forEach(app => { stageCounts[app.application_stage] += 1; });
   const flow = applicationFlow(apps);
@@ -701,8 +723,13 @@ function versionRead(version: ResumeVersion, app?: Application): ResumeVersionRe
 
 async function resumeReads(): Promise<GeneratedResume[]> {
   const [resumeVersions, apps] = await Promise.all([versions(), applications()]);
+  return resumeRows(resumeVersions, apps);
+}
+
+function resumeRows(resumeVersions: ResumeVersion[], apps: Application[]): GeneratedResume[] {
+  const byId = new Map(apps.map(app => [app.id, app]));
   return resumeVersions.map(version => {
-    const app = apps.find(item => item.id === version.application_id);
+    const app = byId.get(version.application_id);
     return {
       ...versionRead(version, app),
       resume_name: version.source === "uploaded" ? version.resume_title || version.file_name || "Uploaded PDF" : `${companyName(version.company_id)} ${app?.job_title || "Resume"} v${version.version_number}`,
@@ -811,6 +838,7 @@ async function importBackup(file: File) {
 // Shared browser-local storage boundary; the console never exposes arbitrary DB operations.
 export { tx as databaseTransaction, req as databaseRequest };
 export const api = {
+  workspace,
   companies,
   company,
   updateCompany,
