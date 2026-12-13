@@ -1,3 +1,6 @@
+import { Building2, BriefcaseBusiness, Plus, Database, Settings2, SquareTerminal, CheckCircle2 } from "lucide-react";
+import { CompanyPicker, type OpenCompany } from "./components/Workspace";
+import { Applications, allRoles } from "./components/Applications";
 import { useProfileDraft } from "./lib/useProfileDraft";
 import { OPENAI_MODELS, defaultEffort, modelInfo, priceLabel as basePriceLabel, scenarioCost as baseScenarioCost } from "./lib/aiModels";
 import type { ReasoningEffort } from "./lib/aiModels";
@@ -23,7 +26,7 @@ import type {
   FeatureStatus, GeneratedResume, ResumeProfile, ResumeProfileUpdate,
 } from "./types";
 
-type Page = "overview" | "analytics" | "resume" | "console";
+type Page = "applications" | "overview" | "settings" | "analytics" | "resume" | "console";
 const statuses: CompanyStatus[] = ["Not Applied", "Applied"];
 const hiringStages = APPLICATION_STAGES;
 const tierOrder = ["S+", "S", "A+", "A", "B+", "B", "C", "D"];
@@ -203,7 +206,27 @@ function ResumePage({ profile, settings, resumes, onProfileSave, onSettingsChang
 }
 
 export default function App() {
-  const [page, setPage] = useState<Page>("overview");
+  const [page, setPage] = useState<Page>(() => {
+    const saved = location.hash.slice(1);
+    return ["applications","overview","analytics","console","resume","settings"].includes(saved) ? saved as Page : "applications";
+  });
+  const [roleFilter,setRoleFilter] = useState(allRoles);
+  const [picker,setPicker] = useState(false);
+  const [options,setOptions] = useState<Parameters<OpenCompany>[1]>({});
+  const open: OpenCompany = (company, next={}) => { setOptions(next); setResumeCompany(company); };
+  const navigate = (next: Page) => {
+    if(page!==next) location.hash=next;
+    setPage(next); window.scrollTo({top:0});
+  };
+  useEffect(()=>{
+    const change=()=>{
+      const page=location.hash.slice(1);
+      setPage(["applications","overview","analytics","console","resume","settings"].includes(page) ? page as Page : "applications");
+      window.scrollTo({top:0});
+    };
+    window.addEventListener("hashchange",change);
+    return ()=>window.removeEventListener("hashchange",change);
+  },[]);
   const [profileRevision, setProfileRevision] = useState(0);
   const overviewFilters = useOverviewFilters();
   const generationTasks = useSyncExternalStore(subscribeGeneration, getGenerationTasks);
@@ -222,6 +245,7 @@ export default function App() {
   const load = async () => {
     try {
       const [data, profileData, settingsData] = await Promise.all([api.workspace(), api.profile(), api.aiSettings()]);
+      if (loading && !location.hash && !data.applications.length) setPage("overview");
       setApplications(data.applications);
       setCompanies(data.companies);
       setAnalytics(data.analytics);
@@ -240,18 +264,37 @@ export default function App() {
     setCompanies(current => current.map(item => item.id === updated.id ? updated : item));
 
   };
-  const quickApply = async (company: Company) => {
-    if (company.application_count) { setResumeCompany(company); return; }
-    await api.createApplication({ company_id: company.id, job_title: "", job_description: "", notes: "" });
-    await load();
-  };
+  const quickApply = async (company: Company) => open(company,{startNew:!company.application_count});
   if (loading) return <div className="app-state"><Radar className="spin" size={34} /><strong>Loading InternRadar...</strong></div>;
   if (error || !analytics || !profile || !settings) return <div className="app-state"><Radar size={34} /><strong>Unable to load local data</strong><p>{error}</p><button className="button primary" onClick={load}>Try again</button></div>;
 
-  const nav = [["overview", LayoutDashboard, "Overview"], ["analytics", BarChart3, "Analytics"], ["resume", FileText, "Resume"], ["console", List, "Console"]] as const;
-  return <div className="shell"><aside><div className="brand"><span><Radar size={23} /></span><div><strong>InternRadar</strong><small>Browser-local tracker</small></div></div><nav>{nav.map(([id, Icon, label]) => <button className={page === id ? "active" : ""} key={id} onClick={() => setPage(id)}><Icon size={19} /><span>{label}</span></button>)}</nav></aside><main><header><div><span className="eyebrow">GitHub Pages ready · browser-local data</span><h1>{page === "overview" ? "Company applications" : page === "analytics" ? "Application analytics" : page === "console" ? "JSON Console" : "Resume studio"}</h1><p>{page === "overview" ? "Track companies, applications, notes, links, and resume versions." : page === "analytics" ? "A simple view of your application pipeline." : page === "console" ? "Query records, batch updates, and attach existing resumes." : "Maintain your master profile, AI settings, backups, and generated resumes."}</p></div></header>
-    <div aria-live="polite" className="generation-status-list">{generationTasks.map(task => <div className="compiler-note" key={task.companyId}><button className="button ghost compact-button" onClick={() => { const company = companies.find(item => item.id === task.companyId); if (company) setResumeCompany(company); }}>{task.companyName}: {task.status === "running" ? "Generating resume..." : task.status === "completed" ? "Resume ready" : "Generation failed"}</button>{task.status !== "running" && <button className="button ghost compact-button" aria-label={`Dismiss generation status for ${task.companyName}`} onClick={() => dismissGeneration(task.companyId)}>Dismiss</button>}</div>)}</div>
-    {page === "overview" && <Overview filters={overviewFilters} companies={companies} applications={applications} onUpdate={updateCompany} onEdit={setEditing} onResume={setResumeCompany} onQuickApply={quickApply} />}
+  const nav = [
+    ["applications", BriefcaseBusiness, "Applications"], ["overview", Building2, "Companies"],
+    ["analytics", BarChart3, "Analytics"], ["resume", FileText, "Resume"],
+    ["console", SquareTerminal, "Console"], ["settings", Settings2, "Settings"],
+  ] as const;
+  const caption = page === "applications" ? analytics.total_applications + " submitted · " + (applications.length-analytics.total_applications) + " drafts"
+    : page === "overview" ? companies.length + " companies" : "";
+  return <div className="desk">
+    <aside className="rail">
+      <div className="wordmark"><span><Radar size={23}/></span>InternRadar</div>
+      <nav aria-label="Workspace">
+        {nav.map(([id,Icon,label]) => <button key={id} aria-current={page===id?"page":undefined} onClick={()=>navigate(id)}>
+          <Icon size={18}/><span>{label}</span>
+        </button>)}
+      </nav>
+      <button className="storage" onClick={()=>navigate("settings")}><Database size={17}/><span>Local storage<small>Manage backups</small></span></button>
+    </aside>
+    <main>
+      <header className="desk-title">
+        <div><h1>{nav.find(([id])=>id===page)?.[2]}</h1>{caption && <p>{caption}</p>}</div>
+        {(page==="applications"||page==="overview") && <button className="button primary" onClick={()=>setPicker(true)}><Plus size={17}/> Add application</button>}
+      </header>
+    <div aria-live="polite" className="generation-status-list">{generationTasks.map(task => <div className="compiler-note" key={task.companyId}><button className="button ghost compact-button" onClick={() => { const company = companies.find(item => item.id === task.companyId); if (company) open(company,{showResumes:true}); }}>{task.companyName}: {task.status === "running" ? "Generating resume..." : task.status === "completed" ? "Resume ready" : "Generation failed"}</button>{task.status !== "running" && <button className="button ghost compact-button" aria-label={`Dismiss generation status for ${task.companyName}`} onClick={() => dismissGeneration(task.companyId)}>Dismiss</button>}</div>)}</div>
+    {page === "applications" && <Applications apps={applications} companies={companies} resumes={resumes} open={open}
+      add={()=>setPicker(true)} refresh={load} filter={roleFilter} setFilter={setRoleFilter} />}
+    {page === "settings" && <AiSettingsPanel settings={settings} profile={profile} onSave={load}/>}
+    {page === "overview" && <Overview filters={overviewFilters} companies={companies} applications={applications} onUpdate={updateCompany} onEdit={setEditing} onResume={c=>open(c,{showResumes:true})} onQuickApply={quickApply} />}
     {page === "analytics" && <AnalyticsPage analytics={analytics} />}
     {page === "console" && <JsonConsole onSaved={load} />}
     {page === "resume" && <ResumePage key={profileRevision} profile={profile} settings={settings} resumes={resumes} onProfileSave={async data => setProfile(await api.updateProfile(data))} onSettingsChanged={load} onDelete={async resume => { if (confirm(`Delete ${resume.resume_name}?`)) { await api.deleteResume(resume.id); await load(); } }} onExport={async () => downloadBlob(await api.exportBackup(), `InternRadar-backup-${new Date().toISOString().slice(0, 10)}.zip`)} onImport={async file => { try {
@@ -261,5 +304,7 @@ export default function App() {
         await plan.restore();
         setProfileRevision(n => n + 1);
         await load();
-      } catch (reason) { alert(reason instanceof Error ? reason.message : "Restore failed."); } }} />}</main>{editing && <CompanyModal company={editing} onClose={() => setEditing(null)} onSave={data => updateCompany(editing, data)} />}{resumeCompany && <ResumeModal company={resumeCompany} features={features} onClose={() => setResumeCompany(null)} onSaved={load} />}</div>;
+      } catch (reason) { alert(reason instanceof Error ? reason.message : "Restore failed."); } }} />}</main>
+    {picker && <CompanyPicker companies={companies} open={open} close={()=>setPicker(false)}/>}
+    {editing && <CompanyModal company={editing} onClose={() => setEditing(null)} onSave={data => updateCompany(editing, data)} />}{resumeCompany && <ResumeModal {...options} company={resumeCompany} features={features} onClose={() => setResumeCompany(null)} onSaved={load} />}</div>;
 }
