@@ -7,6 +7,8 @@ import { downloadBlob } from "../lib/resumeFiles";
 
 const examples = {
   "Find companies": { action: "query", entity: "companies", search: "Autodesk" },
+  "For You queue": { action: "discover.next", limit: 20, eligibleOnly: true, sort: "priority" },
+  "Due within 7 days": { action: "discover.next", dueWithinDays: 7, eligibleOnly: false, sort: "priority" },
   "Find applications": { action: "query", entity: "applications", search: "Autodesk", include_jd: true },
   "List resumes": { action: "query", entity: "resumes" },
   "Batch update": {
@@ -242,7 +244,8 @@ export function JsonConsole({ onSaved }: { onSaved: () => Promise<void> }) {
       <details className="console-help">
         <summary>Command reference and safety</summary>
         <p>
-          Use query with entity companies, applications, resumes or history. Optional filters: search,
+          Use discover.next for the read-only For You queue. Only the public listings are fetched. Set eligibleOnly
+          to false to include jobs needing review. Use query with entity companies, applications, resumes or history. Optional filters: search,
           company_id, ids, limit (up to 200), offset. Applications also accept stage and include_jd.
         </p>
         <p>

@@ -1,6 +1,6 @@
 import type { Application } from "../types";
 
-type Employer = {
+export type Employer = {
   id: string;
   name: string;
   tier: string;
@@ -25,6 +25,22 @@ export type Listing = {
   degrees?: (keyof typeof degreeLabels)[];
   degreeSource?: "title" | "description";
   csMajor?: boolean;
+  analysis?: {
+    source: "title" | "partial" | "description";
+    via?: "official" | "mirror";
+    skills: string[];
+    flags: string[];
+    modelReview?: string[];
+    terms?: string[];
+    starts?: string[];
+    termSource?: "title" | "start" | "description";
+    termConflict?: boolean;
+    graduation?: [string, string];
+    posted?: string;
+    deadline?: string;
+    cap?: number;
+    sponsorship?: "yes" | "no" | "check";
+  };
 };
 
 export const tiers = ["S+", "S", "A+", "A", "B+"];
@@ -34,7 +50,7 @@ export type Snapshot = {
   generatedAt: string;
   companies: Employer[];
   jobs: Listing[];
-  stats: { complete: number; missing: number; current: number; limit: number; shared?: number; mirrored?: number };
+  stats: { complete: number; missing: number; current: number; limit: number; shared?: number; mirrored?: number; descriptions?: number };
 };
 
 export function publicLink(value?: string) {
@@ -46,34 +62,123 @@ export function publicLink(value?: string) {
   }
 }
 
-function roleUrl(value?: string) {
+export function roleUrl(value?: string) {
   const href = publicLink(value);
   if (!href) return "";
   const u = new URL(href);
   for (const key of [...u.searchParams.keys()]) {
-    if (/^(utm_|source$|ref$|gh_src$)/i.test(key)) u.searchParams.delete(key);
+    if (/^(utm_|source$|ref$|gh_src$|trkid$|lever-source$)/i.test(key)) u.searchParams.delete(key);
   }
+  u.searchParams.sort();
   // Some career sites route to different jobs via the fragment of a single board URL.
-  return u.host + u.pathname.replace(/\/$/, "") + u.search + (u.hash.startsWith("#/") ? u.hash : "");
+  const hash = u.hash.startsWith("#/") || /\d{5}|job|position/i.test(u.hash) ? u.hash : "";
+  if (!u.search && !hash && /^\/(?:jobs|careers|apply)?\/?$/i.test(u.pathname)) return "";
+  return u.host + u.pathname.replace(/\/$/, "") + u.search + hash;
 }
 
-type Role = Pick<Application, "is_draft" | "company_id" | "requisition_id" | "job_url">;
+type Role = Pick<Application, "is_draft" | "company_id" | "requisition_id" | "job_url">
+  & Partial<Pick<Application, "job_title" | "notes">>;
+type Opening = Pick<Listing, "companyId" | "id" | "url" | "alsoFor"> & { title?: string };
+
+// RBC Borealis requisitions also appear on RBC's general board.
+export const employerKey = (id: string) => id === "245" ? "147" : id;
+const scoped = (id: string, req: string) => employerKey(id) + ":" + req.trim().toLowerCase();
+const rev = /^((?:jr|r-?)\d{5,})-\d+$/i;
+function baseId(id: string, url = "") {
+  return /^https:\/\/[^/]+\.myworkdayjobs\.com\//i.test(url) ? id.replace(rev, "$1") : id;
+}
+function titleKey(title = "") {
+  return normalizeSearch(title).replace(/\binternships?\b/g, "intern").replace(/[^a-z0-9+#]+/g, " ").trim();
+}
+function related(a: string, b: string) {
+  return !!a && !!b && ((a + " ").startsWith(b + " ") || (b + " ").startsWith(a + " "));
+}
+
+type Hit<T> = { app: T; basis: string };
+export function applicationIndex<T extends Role>(apps: T[]) {
+  const ids = new Map<string, Hit<T>[]>();
+  const urls = new Map<string, Hit<T>[]>();
+  const titles = new Map<string, T>();
+  function add(map: Map<string, Hit<T>[]>, key: string, app: T, basis: string) {
+    if (key) map.set(key, [...map.get(key) ?? [], { app, basis }]);
+  }
+  for (const a of apps) {
+    const cid = String(a.company_id);
+    add(urls, roleUrl(a.job_url), a, "Posting URL");
+    const req = a.requisition_id?.trim();
+    if (req) {
+      add(ids, scoped(cid, req), a, "Requisition");
+      const base = baseId(req, a.job_url);
+      if (base !== req) add(ids, scoped(cid, base), a, "Workday revision");
+      continue;
+    }
+    if (a.job_title) titles.set(scoped(cid, titleKey(a.job_title)), a);
+    for (const [basis, value] of [["Title ID", a.job_title], ["Notes ID", a.notes], ["URL ID", a.job_url]] as const) {
+      for (const token of new Set(value?.match(/\b[a-z\d]+(?:-[a-z\d]+)*\b/gi))) {
+        if (token.length >= 5 && /\d/.test(token)) add(ids, scoped(cid, token), a, basis);
+      }
+    }
+  }
+  return (job: Opening) => {
+    const base = baseId(job.id, job.url);
+    const title = titleKey(job.title);
+    const certain = [...urls.get(roleUrl(job.url)) ?? []];
+    let possible: T | undefined;
+    for (const cid of [job.companyId, ...job.alsoFor ?? []]) {
+      for (const id of new Set([job.id, base])) {
+        for (const hit of ids.get(scoped(cid, id)) ?? []) {
+          const basis = id !== job.id ? "Workday revision" : hit.basis;
+          if (basis === "Requisition" || basis === "Title ID" || related(title, titleKey(hit.app.job_title))) {
+            certain.push({ app: hit.app, basis });
+          } else possible ??= hit.app;
+        }
+      }
+      if (title) possible ??= titles.get(scoped(cid, title));
+    }
+    const best = certain.find(hit => !hit.app.is_draft) ?? certain[0];
+    return { app: best?.app, basis: best?.basis, possible: best ? undefined : possible };
+  };
+}
+
+export function uniqueListings(jobs: Listing[]) {
+  const byURL = new Map<string, Listing>();
+  const byId = new Map<string, Listing>();
+  const results: Listing[] = [];
+  // A stale link must never replace the current posting.
+  for (const job of [...jobs].sort((a,b) => Number(!!a.retained) - Number(!!b.retained))) {
+    if (!publicLink(job.url)) continue;
+    const url = roleUrl(job.url);
+    const key = scoped(job.companyId, baseId(job.id, job.url));
+    const same = byId.get(key);
+    const previous = byURL.get(url) ?? (same && (same.id === job.id ||
+      related(titleKey(same.title), titleKey(job.title))) ? same : undefined);
+    if (!previous) {
+      const entry = { ...job };
+      if (url) byURL.set(url, entry);
+      byId.set(key, entry);
+      results.push(entry);
+    } else {
+      if (!job.retained) {
+        previous.location = [...new Set([previous.location, job.location].filter(Boolean))].join(" / ");
+        if (previous.analysis?.source !== "description" && job.analysis?.source === "description") {
+          previous.analysis = job.analysis;
+          previous.degrees ??= job.degrees;
+          previous.csMajor ||= job.csMajor;
+        }
+      }
+      previous.alsoFor = [...new Set([...(previous.alsoFor ?? []), job.companyId, ...(job.alsoFor ?? [])])]
+        .filter(id => id !== previous.companyId);
+      byId.set(key, previous);
+      if (url) byURL.set(url, previous);
+    }
+  }
+  return results;
+}
 
 // Keep the actual match for reopening drafts; a submission takes precedence over a duplicate draft.
 export function findApplication<T extends Role>(apps: T[]) {
-  const ids = new Map<string, T>();
-  const urls = new Map<string, T>();
-  for (const a of apps) {
-    const key = a.company_id + ":" + a.requisition_id?.trim().toLowerCase();
-    if (a.requisition_id?.trim() && (!ids.has(key) || ids.get(key)?.is_draft)) ids.set(key, a);
-    const url = roleUrl(a.job_url);
-    if (url && (!urls.has(url) || urls.get(url)?.is_draft)) urls.set(url, a);
-  }
-  return (job: Pick<Listing, "companyId" | "id" | "url" | "alsoFor">) => {
-    const matches = [job.companyId, ...(job.alsoFor ?? [])].map(id => ids.get(id + ":" + job.id.toLowerCase()));
-    matches.push(urls.get(roleUrl(job.url)));
-    return matches.find(a => a && !a.is_draft) ?? matches.find(Boolean);
-  };
+  const lookup = applicationIndex(apps);
+  return (job: Opening) => lookup(job).app;
 }
 
 export function normalizeSearch(value: string) {
@@ -89,7 +194,8 @@ export function listingRegions(location: string) {
   const place = normalizeSearch(location);
   const canadian = canada.test(place) && !/\bvancouver,?\s+(wa|washington)\b/.test(place);
   const bayArea = bay.test(place) && !/\b(costa rica|philippines|brazil)\b/.test(place);
-  const american = bayArea || us.test(place) || (!canadian && us.test(location));
+  const nonUS = /\b(tunis|tunisia|tamil nadu|india|mexico|australia|united kingdom|costa rica)\b/.test(place);
+  const american = bayArea || us.test(place) || (!nonUS && !canadian && us.test(location));
   return { "US & Canada": canadian || american, Canada: canadian, "United States": american,
     "Bay Area": bayArea, Remote: /\bremote\b/.test(place) };
 }
@@ -125,6 +231,7 @@ export function matchesRole(job: Pick<Listing, "title" | "csMajor">, field: stri
 export const degreeLabels = { bachelor: "Bachelor's", master: "Master's", phd: "PhD" };
 export const unspecified = "Not specified";
 export const degreeOptions = [...Object.values(degreeLabels), unspecified];
+export const termOptions = ["Summer 2027", "Fall 2027", "Summer + Fall 2027", "Winter 2027", "Spring 2027", unspecified];
 
 export function matchesDegree(job: Pick<Listing, "degrees">, degree: string, includeUnspecified = false) {
   if (!degree) return true;
@@ -132,10 +239,42 @@ export function matchesDegree(job: Pick<Listing, "degrees">, degree: string, inc
   return job.degrees.some(level => degreeLabels[level] === degree);
 }
 
-export function matchesTerm(title: string, term: string) {
+export function termsOf(job: Pick<Listing, "title" | "analysis">) {
+  if (job.analysis) return job.analysis.terms ?? [];
+  const title = normalizeSearch(job.title);
+  if (/\b(?:graduat\w*|grad year|class of)\b/.test(title)) return [];
+  const result = [];
+  for (const m of title.matchAll(/\b(?:(fall|autumn|automne|summer|ete|spring|winter)[ ,/-]+(20\d\d)|(20\d\d)[ ,/-]+(fall|autumn|automne|summer|ete|spring|winter))\b/g)) {
+    const season = m[1] || m[4];
+    result.push((/fall|autumn|automne/.test(season) ? "Fall" : /summer|ete/.test(season) ? "Summer"
+      : season === "spring" ? "Spring" : "Winter") + " " + (m[2] || m[3]));
+  }
+  return result;
+}
+
+export function matchesTerm(job: string | Pick<Listing, "title" | "analysis">, term: string) {
   if (!term) return true;
-  const season = term.startsWith("Fall") ? /\b(fall|autumn|automne)\b/i : /\b(summer|ete)\b/i;
-  return season.test(normalizeSearch(title)) && /\b2027\b/.test(title);
+  const terms = termsOf(typeof job === "string" ? { title: job } : job);
+  if (term === unspecified) return !terms.length;
+  if (term === "Summer + Fall 2027") return terms.some(t => t === "Summer 2027" || t === "Fall 2027");
+  return terms.includes(term);
+}
+
+function validSignals(a: NonNullable<Listing["analysis"]>) {
+  return !!a && ["title", "partial", "description"].includes(a.source) &&
+    [a.flags, a.skills, a.modelReview ?? [], a.starts ?? [], a.terms ?? [], a.graduation ?? []]
+      .every(list => Array.isArray(list) && list.every(item => typeof item === "string")) &&
+    [a.posted, a.deadline].every(d => d === undefined || (typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d))) &&
+    (!a.graduation || a.graduation.length === 2) && (a.cap === undefined || (Number.isInteger(a.cap) && a.cap > 0));
+}
+
+export async function loadFeed(signal?: AbortSignal): Promise<Snapshot> {
+  const response = await fetch("https://raw.githubusercontent.com/Samecho/job-board/job-data/snapshot.json",
+    { signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-cache" });
+  if (!response.ok) throw new Error("Public listings are unavailable.");
+  const data = await response.json();
+  if (!validSnapshot(data)) throw new Error("Invalid public listings.");
+  return data;
 }
 
 export function validSnapshot(d: Snapshot) {
@@ -144,7 +283,8 @@ export function validSnapshot(d: Snapshot) {
     Array.isArray(d.companies) && d.companies.length > 0 && d.companies.length === d.stats.complete + d.stats.missing &&
     d.companies.every(c => typeof c?.name === "string" && Array.isArray(c.issues) && tiers.includes(c.tier)) &&
     Array.isArray(d.jobs) && d.jobs.every(j => j && [j.companyId, j.id, j.title, j.location, j.url,
-      j.firstSeen, j.lastSeen].every(v => typeof v === "string") && (!j.alsoFor || Array.isArray(j.alsoFor)) &&
+      j.firstSeen, j.lastSeen].every(v => typeof v === "string") && (!j.alsoFor || (Array.isArray(j.alsoFor) && j.alsoFor.every(id => typeof id === "string"))) &&
+      (j.analysis === undefined || validSignals(j.analysis)) &&
       (j.degrees === undefined || (Array.isArray(j.degrees) && j.degrees.every(level => Object.hasOwn(degreeLabels, level)))) &&
       (j.csMajor === undefined || typeof j.csMajor === "boolean"));
 }

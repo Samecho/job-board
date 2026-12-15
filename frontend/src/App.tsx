@@ -247,7 +247,7 @@ export default function App() {
             }}
           />
         )}
-        {page === "discover" && <Discover applications={applications} companies={companies} open={open} />}
+        {page === "discover" && <Discover applications={applications} companies={companies} profile={profile} open={open} />}
         {page === "console" && <JsonConsole onSaved={load} />}
         {page === "resume" && (
           <ResumeStudio

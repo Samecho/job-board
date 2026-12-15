@@ -2,7 +2,9 @@ import { databaseRequest as request, databaseTransaction as transaction } from "
 import { COMPANY_CATALOG } from "../data/catalog";
 import { APPLICATION_STAGES, applicationHistory } from "../lib/applicationStages";
 import { asPdfBlob } from "../lib/resumeFiles";
-import type { Application, ApplicationStage, ResumeVersion } from "../types";
+import type { Application, ApplicationStage, ResumeVersion, ResumeProfile } from "../types";
+import { applicationIndex, listingRegions, loadFeed, matchesTerm, termOptions } from "../lib/discovery";
+import { discoverRows, rankQueue, readPreferences } from "../lib/priority";
 
 type ObjectValue = Record<string, unknown>;
 type JobKey = { company_id: number; requisition_id: string };
@@ -15,6 +17,8 @@ type Operation =
   | { action: "import_resume"; company_id: number; file: string; title?: string; application_ids: number[] };
 type Query = { action: "query"; entity: "companies" | "applications" | "resumes" | "history"; company_id?: number; search?: string; stage?: ApplicationStage; ids?: number[]; limit: number; offset: number; include_jd?: boolean };
 type Batch = { action: "batch"; request_id: string; operations: Operation[] };
+type Next = { action: "discover.next"; limit: number; offset: number; eligibleOnly: boolean; sort: "priority";
+  region?: keyof ReturnType<typeof listingRegions>; term?: string; dueWithinDays?: number };
 type Upload = { file: File; sha256: string };
 type Receipt = { request_id: string; fingerprint: string; created_at: string; results: unknown[]; changes: unknown[] };
 export type ConsoleResponse = { ok: true; mode: "query" | "preview" | "applied" | "replayed"; [key: string]: unknown };
@@ -99,11 +103,24 @@ function operation(value: unknown): Operation {
     default: throw new Error(`Unsupported action: ${String(op.action)}`);
   }
 }
-export function parseConsoleCommand(source: string): Query | Batch {
+export function parseConsoleCommand(source: string): Query | Batch | Next {
   if (source.length > 2_000_000) throw new Error("Command is too large (maximum 2 MB text).");
   let parsed: unknown;
   try { parsed = JSON.parse(source); } catch { throw new Error("Invalid JSON. Use double quotes and remove trailing commas."); }
   const data = object(parsed, "command");
+  if (data.action === "discover.next") {
+    keys(data, ["action", "limit", "eligibleOnly", "sort", "region", "term", "offset", "dueWithinDays"]);
+    const limit = data.limit === undefined ? 20 : positive(data.limit, "limit");
+    if (limit > 100) throw new Error("limit cannot exceed 100.");
+    const offset = data.offset === undefined || data.offset === 0 ? 0 : positive(data.offset, "offset");
+    const region = data.region === undefined ? undefined :
+      enumValue(data.region, Object.keys(listingRegions("")) as NonNullable<Next["region"]>[], "region");
+    const term = data.term === undefined ? undefined : enumValue(data.term, termOptions, "term");
+    const dueWithinDays = data.dueWithinDays === undefined ? undefined : positive(data.dueWithinDays, "dueWithinDays");
+    if ("eligibleOnly" in data && typeof data.eligibleOnly !== "boolean") throw new Error("eligibleOnly must be boolean.");
+    if ("sort" in data && data.sort !== "priority") throw new Error("sort must be priority.");
+    return { action: "discover.next", limit, offset, region, term, dueWithinDays, eligibleOnly: data.eligibleOnly !== false, sort: "priority" };
+  }
   if (data.action === "query") {
     keys(data, ["action", "entity", "company_id", "search", "stage", "ids", "limit", "offset", "include_jd"]);
     const entity = enumValue(data.entity, ["companies", "applications", "resumes", "history"], "entity");
@@ -145,6 +162,26 @@ function resolveApplication(apps: Application[], target: Target): Application {
 
 export async function executeConsoleCommand(source: string, files: File[] = [], preview = false): Promise<ConsoleResponse> {
   const command = parseConsoleCommand(source);
+  if (command.action === "discover.next") {
+    const data = await loadFeed();
+    const { apps, profile } = await transaction(["applications", "resume_profile"], "readonly", async (_, tx) => ({
+      apps: await request<Application[]>(tx.objectStore("applications").getAll()),
+      profile: await request<ResumeProfile | undefined>(tx.objectStore("resume_profile").get(1)),
+    }));
+    const ranked = rankQueue(discoverRows(data, apps, []), data, apps, profile, readPreferences(profile));
+    const scoped = ranked.filter(r => (!command.region || r.regions[command.region])
+      && (!command.term || matchesTerm(r.job, command.term))
+      && (!command.dueWithinDays || (r.due >= 0 && r.due <= command.dueWithinDays)));
+    const queue = scoped.filter(r => r.status === "ready" || (!command.eligibleOnly && r.status === "review"));
+    const items = queue.slice(command.offset, command.offset + command.limit).map(r => ({
+      company_id: Number(r.job.companyId), company: r.employer.name, tier: r.employer.tier, requisition_id: r.job.id,
+      title: r.job.title, location: r.job.location, url: r.job.url, status: r.status, score: r.score,
+      reasons: r.reasons, degrees: r.job.degrees, analysis: r.job.analysis, matched: r.matched,
+      other_mentions: r.unconfirmed, draft_id: r.app?.id, previous_resume_id: r.resume, pinned: r.mark === "pin",
+    }));
+    return { ok: true, mode: "query", generatedAt: data.generatedAt, total: queue.length, offset: command.offset,
+      review: scoped.filter(r => r.status === "review").length, items };
+  }
   if (command.action === "query") return transaction(stores, "readonly", async (_, tx) => {
     const apps = await request<Application[]>(tx.objectStore("applications").getAll());
     let rows: ObjectValue[];
@@ -201,6 +238,9 @@ export async function executeConsoleCommand(source: string, files: File[] = [], 
         const escaped = op.data.requisition_id.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const legacyMatch = new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`, "i");
         if (apps.some(app => app.company_id === op.company_id && !app.requisition_id && legacyMatch.test(app.job_title + "\n" + app.notes))) throw new Error("Possible legacy duplicate in title/notes. Query and update it by ID instead.");
+        const found = applicationIndex(apps)({ companyId: String(op.company_id), id: op.data.requisition_id,
+          url: op.data.job_url || "", title: op.data.job_title });
+        if (found.app) throw new Error("Requisition already exists. Query and update the existing application.");
         const app: Application = { id: temporaryId--, company_id: op.company_id, application_stage: "Applied", notes: "", ...op.data, requisition_id: op.data.requisition_id.trim(), created_at: now, updated_at: now };
         app.stage_history = applicationHistory(app);
         apps.push(app); results.push({ action: op.action, application_id: app.id });
@@ -210,7 +250,12 @@ export async function executeConsoleCommand(source: string, files: File[] = [], 
         const next = { ...app, ...op.changes, ...(app.is_draft && op.changes.application_stage ? {is_draft:false} : {}), stage_history: applicationHistory(app, op.changes.application_stage ?? app.application_stage, [...(app.stage_history || []), ...(op.changes.stage_history || [])]), updated_at: now };
         if (next.requisition_id) {
           next.requisition_id = next.requisition_id.trim();
-          if (apps.some(other => other.id !== app.id && other.company_id === app.company_id && keyOf(other.requisition_id || "") === keyOf(next.requisition_id!))) throw new Error("Requisition already belongs to another application.");
+          if (next.requisition_id !== app.requisition_id || next.job_url !== app.job_url) {
+            const match = applicationIndex(apps.filter(other => other.id !== app.id))({
+              companyId: String(app.company_id), id: next.requisition_id, url: next.job_url ?? "", title: next.job_title,
+            });
+            if (match.app) throw new Error("Requisition already belongs to another application.");
+          }
         }
         replace(next); results.push({ action: op.action, application_id: app.id });
       } else if (op.action === "assign_resume") {

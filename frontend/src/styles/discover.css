@@ -38,6 +38,44 @@
   overflow-wrap: anywhere;
 }
 .scan-list { overflow: clip; }
+.priority-modes, .priority-tabs, .priority-settings summary, .priority-why, .priority-controls {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px;
+}
+.priority-modes { padding: 0 20px; gap: 20px; border-bottom: 1px solid var(--line); }
+.priority-modes > span, .priority-settings summary span { color: var(--muted); }
+.priority-modes > span { margin-left: auto; }
+.priority-modes button, .priority-tabs button, .priority-controls button, .priority-why {
+  background: transparent; border: none; font: inherit; color: var(--muted); cursor: pointer;
+}
+.priority-modes button { font-weight: 600; font-size: 14px; padding: 14px 0 12px; border-bottom: 2px solid transparent; }
+.priority-modes button[aria-pressed=true] { color: var(--ink); border-color: var(--teal); }
+.priority-tabs { padding: 0 20px 14px; gap: 6px; }
+.priority-tabs button, .priority-controls button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.priority-tabs button span { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.priority-tabs button[aria-pressed=true], .priority-controls button[aria-pressed=true] {
+  background: #e8f7f4; color: #065f56; border-color: #a5d8d0; font-weight: 600;
+}
+.priority-tabs button:hover, .priority-controls button:hover, .priority-why:hover { color: var(--ink); }
+.priority-settings { padding: 11px 20px; background: var(--soft); border-bottom: 1px solid var(--line); }
+.priority-settings summary { list-style: none; cursor: pointer; font-weight: 600; }
+.priority-settings summary span { font-weight: 400; }
+.priority-settings summary svg:last-child { margin-left: auto; }
+.priority-settings[open] summary svg:last-child, .priority-why[aria-expanded=true] svg { transform: rotate(180deg); }
+.priority-form { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; }
+.priority-form label { display: grid; gap: 5px; font-size: 12px; flex: 1 1 auto; }
+.priority-form :is(input,select) { font: inherit; width: 100%; font-size: 13px; background: white; color: var(--ink);
+  border-radius: 6px; border: 1px solid var(--line); padding: 7px; }
+.priority-settings p, .priority-detail p { font-size: 13px; color: var(--muted); margin: 6px 0; line-height: 1.45; }
+.priority-info { margin-top: 7px; font-size: 13px; }
+.priority-why { padding: 0; text-align: left; flex-wrap: nowrap; }
+.priority-why svg { flex-shrink: 0; }
+.priority-label { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.priority-label.is-ready { color: var(--teal); }
+.priority-label.is-review { color: #895000; }
+.priority-score { font-weight: 650; font-variant-numeric: tabular-nums; }
+.priority-score small { color: var(--muted); font-weight: 400; }
+.priority-detail { border-left: 2px solid var(--line); padding: 0 12px; margin-top: 10px; }
+.priority-controls { margin-top: 10px; }
 .scan-list .tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .scan-list .finder { flex-basis: 270px; }
 .scan-list .tools select { font-size: 13px; flex: 0 1 auto; }
@@ -95,6 +133,11 @@
   .scan-list .tools select { flex: 1 1 auto; }
 }
 @media (max-width: 760px) {
+  .priority-modes, .priority-tabs, .priority-settings { padding-inline: 14px; }
+  .priority-modes > span { display: none; }
+  .priority-settings summary span { width: 100%; order: 1; }
+  .priority-tabs button { font-size: 12px; padding: 4px 7px; }
+  .priority-score { grid-area: 3 / 1; }
   .scan-coverage summary { gap: 6px; padding: 14px; }
   .scan-coverage summary time { order: 1; width: 100%; margin: 0; }
   .scan-coverage summary svg:last-child { margin-left: auto; }

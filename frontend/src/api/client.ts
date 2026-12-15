@@ -1,5 +1,6 @@
 import { OPENAI_MODELS, estimateInputTokens, modelInfo, defaultEffort, PRICE_CHECKED } from "../lib/aiModels";
 import { masterSkills } from "../lib/technicalSkills";
+import { applicationIndex } from "../lib/discovery";
 import { assembleResume, resumeContentSource, resumeContentSchema } from "../lib/resumeContent";
 import { profileDetails } from "../lib/profileDetails";
 import { APPLICATION_STAGES, applicationDetail, applicationFlow, applicationHistory } from "../lib/applicationStages";
@@ -847,11 +848,14 @@ async function prepareBackup(file: File) {
 async function importBackup(file: File) {
   await (await prepareBackup(file)).restore();
 }
-async function checkRequisition(store: IDBObjectStore, entry: Pick<Application, "company_id" | "requisition_id"> & {id?: number}) {
+async function checkRequisition(store: IDBObjectStore, entry: Pick<Application, "company_id" | "requisition_id"> & Partial<Pick<Application, "id" | "job_url" | "job_title">>) {
   const key = entry.requisition_id?.trim().toLowerCase();
   if (!key) return;
   const rows = await req<Application[]>(store.getAll());
-  if (rows.some(row => row.company_id === entry.company_id && row.id !== entry.id && row.requisition_id?.trim().toLowerCase() === key)) {
+  const found = applicationIndex(rows.filter(row => row.id !== entry.id))({
+    companyId: String(entry.company_id), id: key, url: entry.job_url || "", title: entry.job_title,
+  });
+  if (found.app) {
     throw new Error("This job ID already exists for this company. Open the existing role to update it.");
   }
 }
@@ -904,7 +908,8 @@ export const api = {
       const store = transaction.objectStore("applications");
       const current = await req<Application | undefined>(store.get(id));
       if (!current) throw new Error("Application not found");
-      if ("requisition_id" in data) await checkRequisition(store, { ...current, ...data, id });
+      if (("requisition_id" in data && data.requisition_id !== current.requisition_id)
+          || ("job_url" in data && data.job_url !== current.job_url)) await checkRequisition(store, { ...current, ...data, id });
       await req(store.put({ ...current, ...data, id,
         stage_history: (data.is_draft ?? current.is_draft) ? [] : applicationHistory(current, data.application_stage ?? current.application_stage, data.stage_history ?? current.stage_history), updated_at: now() }));
       if (data.application_stage && data.application_stage !== current.application_stage) await matchCompanyStage(transaction, current.company_id);

@@ -17,10 +17,21 @@ Discover reads a separate daily public feed. The scanner runs in GitHub Actions,
 - Hosted scans use one checked Workday Parquet file for clusters that throttle the runner. Only exact, configured tenant + site paths are eligible; stale or missing boards fall back to a direct check. The small Cadence internship board uses its own XML sitemap; a capped sitemap cannot pass. Terminal's board is checked against its visible total and filtered to internal roles.
 - NASA's employment board is [Pathways](https://www.nasa.gov/careers/pathways/pathways-opportunities/), not the separate OSTEM project directory. The scanner verifies each unique federal announcement on USAJOBS. It only reports an empty intake if every announcement is closed and the program's own overview corroborates it.
 - An empty OpenEvidence board must be confirmed by the Ashby posting API, an exact zero in the Stapply tenant status file (size, SHA-256, timestamp and row count checked), and a recent dated [FreshRoles](https://freshroles.io/companies/openevidence) check. Missing or conflicting signals count as a gap.
-- [Discover](https://samecho.github.io/job-board/#discover) fetches the public snapshot only when opened. Requisitions, links and saved employers are matched locally. It never uploads local records, searches or filters. **Track** opens a prefilled, unsaved draft; **Draft** and **Applied** reopen a matching record. Only an explicit save changes the tracker.
-- Regions use the listing location, terms use the title. **All CS roles** combines software, AI/ML and data with related computing titles (e.g. security and algorithms) and listings that mention a CS-related major in the available education criteria. **All roles** stays unfiltered.
+- [Discover](https://samecho.github.io/job-board/#discover) and the explicit Console command `discover.next` read a fixed public snapshot. No local records, searches or filters are sent. **Track** opens a prefilled, unsaved draft; **Draft** and **Applied** reopen a matching record. Only an explicit save changes the tracker.
+- Regions use the listing location. **All CS roles** combines software, AI/ML and data with related computing titles (e.g. security and algorithms) and listings that mention a CS-related major in the available education criteria. **All roles** stays unfiltered.
+- [JD analysis](scanner/intelligence.py) processes the available description in memory (up to 100,000 characters), not just the job title. [Supplements](scanner/enrich.py) use matching verified public ATS records or selected official job pages. The public snapshot contains typed signals, not raw job text. A description of 250+ normalized characters counts toward text coverage, not a guarantee of completeness. Missing or short descriptions require review.
+- **All terms** includes other years and unknown starts. A season must be paired with a year. Explicit starts take precedence over generic mentions; extensions and graduation dates are not treated as start dates. Listings with multiple terms can match multiple filters. **Not specified** preserves unknowns rather than inferring a start from a generic internship title.
 - [Degree tags](scanner/education.py) prefer explicit titles, then use available public descriptions. The feed contains labels and their source, not the description. A BS/MS listing matches both levels once. **Not specified** means no clear level was found, not that all applicants qualify; **Include unspecified** optionally includes these results with a selected degree.
 - First seen is the date a role was found, not the posting date. The initial snapshot is a baseline. A previously seen listing survives failed runs; removal takes two complete days of absence.
+
+### For You
+
+**For You** prioritizes US and Canadian CS internships. Check the editable **Search preset** first. The initial Canada-authorized, US-support-needed preset is a search scenario, not a declaration. Graduation defaults to the first education end date when recognizable. Adjust the window for flexible dates. Settings and pins/holds/skips live in a separate browser-local key (`internradar.discover.v1`), outside the application database and backup ZIP. Resetting filters does not erase them.
+
+- Canonical posting links, employer-scoped IDs, corroborated Workday revisions, and legacy IDs help match existing records. Uncertain matches stay visible for checking. A missing receipt is not inferred to be an unsubmitted draft. No record is deleted or merged in storage.
+- **Ready** means no detected conflict, not confirmed eligibility. **Review** includes missing or conflicting evidence (including sponsorship when support is needed). **On hold** includes stale listings, possible duplicates, potential application limits and manual holds/skips. **Not a fit** includes explicit conflicts such as an expired date. Applied jobs do not enter the queue. Check the official listing and deadline time zone before applying.
+- The [local text model](scanner/eligibility.py) uses TF-IDF word and bigram similarity to short hand-written examples of permit and enrollment restrictions. Weak or conflicting matches abstain. Model flags only request review; they never approve or reject anyone. No external AI service, API key or personal data is used by the scanner.
+- Priority sorts by group, pins, due within two calendar days, then profile skill mentions (30), tier (20), deadline or actual posting recency (20), work authorization (15), location (10), and term (5). Scores are not probabilities. JD mentions are not necessarily requirements. The most recently updated matching application can suggest a prior resume ID, never an automatic attachment.
 
 Local checks (Python 3.12+, Node 22 and Chrome): install with `pip install -r scanner/requirements.txt` and `npm ci --prefix frontend`, then run `python -m unittest discover -s scanner`. JS-only directories use Playwright Core in a disposable Chrome context without a user profile. Run `python scanner/scan.py` for a fresh scan into ignored `.runtime/job-data`. Add `--workday-bulk` to replicate CI (up to 950 MB extra download). Exit 2 means a report exists but coverage failed. To simulate the next scan, pass `--previous .runtime/job-data/snapshot.json`. For isolated diagnostics only, `--audit .runtime/audit-DATE` caches per-source results without retry; `--report-from .runtime/audit-DATE` summarizes those results offline. Use a new directory each day; never publish diagnostic caches.
 
@@ -89,6 +100,14 @@ Backup ZIPs preserve sharing, assignments, and refinement lineage. Existing sing
 Open **Console** in the sidebar. This is a small, browser-local command interface,
 not a public API or a JavaScript terminal. It uses the same IndexedDB records as
 Applications, Companies, Analytics and Resume. Commands run locally.
+
+Read the priority queue without creating applications or sending data to employers:
+
+```json
+{"action":"discover.next","limit":20,"eligibleOnly":true,"sort":"priority"}
+```
+
+Set `eligibleOnly` to false to include Review. Optional filters: `region`, `term` (as displayed in Discover), `dueWithinDays` (positive integer), `offset` and `limit` (1-100). The local preset is shared; temporary UI filters are not. This query alone fetches the public feed. Other Console commands stay offline.
 
 1. Download a backup before bulk changes. Keep the ZIP private; it contains personal
    records and PDFs (but not the AI API key).
