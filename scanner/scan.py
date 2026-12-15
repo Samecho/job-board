@@ -13,6 +13,7 @@ from boards import read_board, career_page, EMPTY_CAMPUS, confirm_openevidence_e
 from common import Client, Incomplete, STUDENT, error_text
 from education import education_tags, plain_text
 from intelligence import analyze
+from enrich import enrich
 import mirrors
 from snapshot import publish, MIN_COMPANIES
 
@@ -168,6 +169,7 @@ def main():
     if args.audit:
         return 0
     retry_failures(results, args.workers)
+    enrich(results, listing)
     return publish(companies, sources, results, args.output, args.previous)
 
 

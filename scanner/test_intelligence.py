@@ -1,5 +1,6 @@
 import unittest
 from common import Job
+from enrich import reference, page_description, supplemental
 from scan import listing
 
 
@@ -24,6 +25,9 @@ class TestIntelligence(unittest.TestCase):
         s = signals(text='Internship dates: June 7, 2027 - September 3, 2027')
         self.assertEqual(s['terms'], ['Summer 2027'])
         self.assertTrue(signals('Summer 2027 Intern', 'Start date: October 2027')['termConflict'])
+        scoped = signals('Summer 2027 Intern', 'Start dates: January 2027 or May 2027.')
+        self.assertEqual(scoped['terms'], ['Summer 2027'])
+        self.assertEqual(scoped['starts'], ['2027-05'])
 
     def test_jd(self):
         s = signals(text='&lt;p&gt;Internship opportunity for Summer 2027 with C++ and JavaScript.&lt;/p&gt;\n'
@@ -53,3 +57,19 @@ class TestIntelligence(unittest.TestCase):
         self.assertNotIn('modelReview', signals(text='Build authorization services. An equal opportunity employer.'))
         self.assertNotIn('modelReview', signals(text='Currently enrolled in a university degree program.'))
         self.assertEqual(signals()['source'], 'title')
+
+    def test_supplements_do_not_create_or_redirect_listings(self):
+        self.assertEqual(reference('https://apply.careers.microsoft.com/careers/job/543'),
+                         ('eightfold', 'https://microsoft.eightfold.ai/careers/job/543'))
+        self.assertEqual(reference('https://careers.qualcomm.com.example.com/careers/job/543'), (None, None))
+        self.assertEqual(reference('https://a.myworkdayjobs.com/en-US/Site/job/City/MyJob_R12345'),
+                         ('workday', 'https://a.myworkdayjobs.com/Site/job/City/MyJob_R12345'))
+        info = page_description('<script type="application/ld+json">{"@type":"JobPosting",'
+                                '"description":"Internship for Summer 2027","url":"https://elsewhere.org"}</script>')
+        row = listing(Job('23', 'Intern', 'Toronto', 'https://example.com/jobs/23'))
+        self.assertFalse(supplemental(row, info['description'], None, None, 'official', listing))
+        self.assertTrue(supplemental(row, info['description'] + '. Python, SQL.' * 30, None, None, 'official', listing))
+        self.assertEqual(row['url'], 'https://example.com/jobs/23')
+        self.assertEqual(row['analysis']['via'], 'official')
+        self.assertEqual(row['analysis']['terms'], ['Summer 2027'])
+        self.assertNotIn('description', row)

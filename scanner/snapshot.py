@@ -55,7 +55,7 @@ def build(companies, sources, results, previous, now):
                 job = {k: row[k] for k in ('id', 'title', 'location', 'url')}
                 if row.get('analysis'):
                     job['analysis'] = {k: v for k, v in row['analysis'].items() if k in (
-                        'source', 'skills', 'flags', 'sponsorship', 'modelReview', 'terms', 'termSource',
+                        'source', 'via', 'skills', 'flags', 'sponsorship', 'modelReview', 'terms', 'termSource',
                         'starts', 'termConflict', 'graduation', 'deadline', 'posted', 'cap')}
                 degrees = [level for level in DEGREES if level in row.get('degrees', [])]
                 if degrees and row.get('degreeSource') in ('title', 'description'):

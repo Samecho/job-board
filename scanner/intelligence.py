@@ -39,7 +39,7 @@ def iso(value):
 def term_signals(title, text):
     # Never pair a season with a year elsewhere in the title (Fall 2026 / Winter 2027).
     title_terms, starts, mentions = set(), set(), set()
-    months, grad_windows = set(), set()
+    months, grad_windows = {}, set()
     for is_title, line in [(True, title)] + [(False, s) for s in re.split(r'[\n;!?]|(?<=[a-z]{2})\.\s', text)]:
         line = normalize(line)
         if not line:
@@ -68,11 +68,13 @@ def term_signals(title, text):
             prefix = line[max(0, m.start()-85):m.start()]
             if GRAD.search(prefix) or IGNORE.search(prefix) or (re.search(r'(?:\bto|[-–—])\s*$', prefix) and re.search(YEAR, prefix)):
                 continue
+            if re.search(r'\b(?:between|from)\b', prefix) and re.search(YEAR, prefix) and re.search(r'\band\s*$', prefix):
+                continue
             if not is_title and not START.search(prefix) and not re.search(r'\b(?:internship|co-op) (?:from|in)\s*$', prefix):
                 continue
             n = month_number(m[1])
             season = 'Winter' if n <= 2 else 'Spring' if n <= 4 else 'Summer' if n <= 8 else 'Fall'
-            months.add(f'{m[2]}-{n:02}')
+            months[f'{m[2]}-{n:02}'] = season + ' ' + m[2]
             starts.add(season + ' ' + m[2])
     # "Summer Software Engineering Intern - 2027": only one possible pairing.
     if not title_terms and not GRAD.search(title) and not IGNORE.search(title):
@@ -82,10 +84,12 @@ def term_signals(title, text):
             title_terms.add(SEASONS[seasons[0]] + ' ' + years[0])
     result = {}
     if starts or title_terms or mentions:
-        result.update(terms=sorted(starts or title_terms or mentions)[:6],
+        # A single-title cohort can share boilerplate listing every season at the company.
+        chosen = starts & title_terms if title_terms & starts and len(starts) > 1 else starts or title_terms or mentions
+        result.update(terms=sorted(chosen)[:6],
                       termSource='start' if starts else 'title' if title_terms else 'description')
     if months:
-        result['starts'] = sorted(months)[:6]
+        result['starts'] = sorted(m for m, t in months.items() if t in result['terms'])[:6]
     if title_terms and starts and starts.isdisjoint(title_terms):
         result['termConflict'] = True
     if len(grad_windows) == 1:
@@ -146,7 +150,7 @@ def analyze(job, plain):
         'returnStudent': r'\b(?:return(?:ing)? to (?:school|university|studies)|semester remaining)\b',
         'coOp': r'\b(?:must be|are required to be) (?:registered|enrolled) in (?:an? )?(?:recognized )?co[ -]?op\b',
         'localSchool': r'\b(?:enrolled|studying|attending)[^.]{0,50}(?:u\.?s\.?[- ]based|canadian|in (?:the )?(?:united states|u\.?s\.|canada))\b',
-        'conversion': r'\b(?:return(?:ing)? interns? only|intern conversion|conversion only|former interns? only|high school intern|new grad(?:uate)? (?:software|engineer))\b',
+        'conversion': r'\b(?:return internship|return(?:ing)? interns? only|intern conversion|conversion only|former interns? only|high school intern|new grad(?:uate)? (?:software|engineer))\b',
     }
     data['flags'] = [name for name, pattern in flags.items() if re.search(pattern, title if name == 'conversion' else text)]
     hints = review_hints(plain)
