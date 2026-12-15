@@ -9,6 +9,7 @@ from unittest.mock import patch
 from boards import Incomplete, Job, paged, shopify, amazon, jibe, workday, workable, greenhouse, walmart_detail
 from boards import workday_campus_map, site, confirm_openevidence_empty
 from careers import nasa
+from education import education_tags
 from scan import ROOT, STUDENT, catalog, scan_board, retry_failures, bulk_workday
 from mirrors import verify, fresh, SOURCES, workday_rows
 from snapshot import build, check
@@ -21,6 +22,47 @@ ROW = {'id': '8170944', 'title': 'Software Engineer Intern', 'location': 'Toront
 
 
 class ScannerTests(unittest.TestCase):
+    def test_degree_labels_distinguish_titles_and_all_supported_levels(self):
+        for title in ['Student Researcher, BS/MS', 'Data Co-op (B.Sc. / M.Sc.)',
+                      'Undergraduate or Master’s Internship', 'Stage au baccalauréat ou à la maîtrise']:
+            self.assertEqual(education_tags(title), {'degrees': ['bachelor', 'master'], 'degreeSource': 'title'})
+        self.assertEqual(education_tags('Ph.D. Research Intern', 'Students pursuing a Bachelor of Science.'),
+                         {'degrees': ['phd'], 'degreeSource': 'title'})
+        for title in ['Scrum Master Intern', 'Master Data Intern', 'IT Intern - MS Office',
+                      'Graduate Intern', 'Postdoctoral Fellow', 'Data Scientist Intern']:
+            self.assertEqual(education_tags(title), {})
+
+    def test_cs_major_does_not_imply_an_undergraduate_level(self):
+        title = 'Product Management Intern'
+        self.assertEqual(education_tags(title, 'Pursuing a degree in Computer Science.'), {'csMajor': True})
+        self.assertEqual(education_tags(title, 'You will work with our software engineering team.'), {})
+        self.assertEqual(education_tags(title, 'Preferred qualifications: Bachelor of Science in Computer Science.'), {})
+
+    def test_degree_hints_are_not_preferences_skills_or_prior_degrees(self):
+        def tags(description):
+            return education_tags('Engineering Intern', description).get('degrees', [])
+        self.assertEqual(tags('Pursuing a BS, MS or PhD in CS.'), ['bachelor', 'master', 'phd'])
+        self.assertEqual(tags('Completed a bachelor’s degree and currently pursuing a Master’s.'), ['master'])
+        self.assertEqual(tags('Pursuing a Bachelor of Science; Master’s degree preferred'), ['bachelor'])
+        self.assertEqual(tags('Enrolled in a PhD program.\nPreferred Qualifications\nMaster’s degree'), ['phd'])
+        self.assertEqual(tags('Must be a student. Master’s degree preferred.'), [])
+        self.assertEqual(tags('Currently pursuing a degree in Computer Science. Knowledge of MS Office.'), [])
+        self.assertEqual(tags('Students will work alongside PhD researchers.'), [])
+
+    def test_public_snapshot_contains_degree_tags_not_job_description(self):
+        data = {'meta': {'total': 1}, 'jobs': [{'id': 'id', 'title': 'SWE Intern',
+            'location': {'name': 'CA'}, 'absolute_url': ROW['url'],
+            'content': '&lt;p&gt;Currently enrolled in a Bachelor’s or Master’s program in Computer Science&lt;/p&gt;'}]}
+        jobs = greenhouse(lambda *a, **k: data, 'example')
+        with patch('scan.read_board', return_value=jobs):
+            result = scan_board('gh:ca')
+        self.assertNotIn('description', result['jobs'][0])
+        snapshot = build(COMPANY, SOURCE, {'gh:ca': result}, {}, DAY)
+        self.assertEqual(snapshot['jobs'][0]['degrees'], ['bachelor', 'master'])
+        self.assertEqual(snapshot['jobs'][0]['degreeSource'], 'description')
+        self.assertTrue(snapshot['jobs'][0]['csMajor'])
+        self.assertNotIn('enrolled', json.dumps(snapshot))
+
     def test_ashby_empty_requires_fresh_independent_evidence(self):
         now = datetime.now(timezone.utc)
         date = now.strftime('%b %d, %Y')
@@ -63,21 +105,22 @@ class ScannerTests(unittest.TestCase):
         now = datetime.now(timezone.utc).isoformat()
         old = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
         url = 'https://example.wd5.myworkdayjobs.com/external/job/CA/Intern_REQ1'
-        good = ('SWE Intern', 'CA', url, now, False)
+        good = ('SWE Intern', 'CA', url, now, False, 'Pursuing an undergraduate degree')
         rows, stamp = workday_rows(board, [good, good])
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0].id, 'REQ1')
         self.assertIn('/en-US/External/', rows[0].url)
         for bad in [url.replace('example', 'other'), url.replace('external', 'external2')]:
             with self.assertRaises(ValueError):
-                workday_rows(board, [good, ('Intern', '', bad, now, False)])
-        for invalid in [[], [(*good[:3], now, True)], [good, (*good[:3], old, False)]]:
+                workday_rows(board, [good, ('Intern', '', bad, now, False, None)])
+        for invalid in [[], [(*good[:3], now, True, None)], [good, (*good[:3], old, False, None)]]:
             with self.assertRaises(ValueError):
                 workday_rows(board, invalid)
         with patch('mirrors.workday_batch', return_value={board: (rows, stamp)}):
             used = bulk_workday([board, 'wd:second.wd5/Another', 'wd:unaffected.wd12/Direct'])
         self.assertEqual(list(used), [board])
         self.assertEqual(used[board]['jobs'][0]['id'], 'REQ1')
+        self.assertEqual(used[board]['jobs'][0]['degrees'], ['bachelor'])
         self.assertEqual(used[board]['mirrorAsOf'], now)
 
     def test_small_campus_sitemap_rejects_truncation(self):

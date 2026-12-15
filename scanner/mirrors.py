@@ -9,7 +9,7 @@ from threading import Lock
 
 import requests
 
-from common import Client, Job, unique
+from common import Client, Job, STUDENT, unique
 
 BASE = 'https://storage.stapply.ai/jobs/v1/'
 # Exact employer and URL ownership checks. Shared ATS names alone are ambiguous.
@@ -131,11 +131,12 @@ def read(key):
                                 'autoload_known_extensions': False}) as db:
         if db.execute('select count(*) from read_parquet(?)', [path]).fetchone()[0] != expected:
             raise ValueError('mirror row count mismatch')
-        rows = db.execute('''select ats_id, title, location, url, fetched_at, is_stale, requisition_id
+        rows = db.execute('''select ats_id, title, location, url, fetched_at, is_stale, requisition_id,
+                                    case when regexp_matches(title, ?, 'i') then description end
                              from read_parquet(?) where company = ? and ats_type = ?''',
-                          [path, company, ats]).fetchall()
+                          [STUDENT.pattern, path, company, ats]).fetchall()
     jobs, timestamps = [], set()
-    for uid, title, location, url, timestamp, stale, req in rows:
+    for uid, title, location, url, timestamp, stale, req, description in rows:
         if not url.startswith(prefixes):
             if key == 'deepseek':
                 continue  # Other High-Flyer boards do not belong to DeepSeek.
@@ -145,7 +146,7 @@ def read(key):
         if key == 'microsoft':
             uid = req or uid
             url = url.replace('microsoft.eightfold.ai/', 'apply.careers.microsoft.com/')
-        jobs.append(Job(str(uid), title, location or '', url))
+        jobs.append(Job(str(uid), title, location or '', url, description=description))
         timestamps.add(timestamp)
     if not jobs:
         raise ValueError('no employer rows')
@@ -160,7 +161,7 @@ def workday_rows(board, rows):
     domain = host + '.myworkdayjobs.com'
     jobs = {}
     times = set()
-    for title, location, url, timestamp, stale in rows:
+    for title, location, url, timestamp, stale, description in rows:
         p = urlsplit(url)
         path = p.path.removeprefix('/en-US/')
         parts = path.lstrip('/').split('/', 1)
@@ -173,7 +174,8 @@ def workday_rows(board, rows):
         times.add(timestamp)
         # Several locations may link to the same requisition. Keep the newest canonical link.
         uid = parts[1].rsplit('_', 1)[-1]
-        job = Job(uid, title, location or '', f'https://{domain}/en-US/{site}/{parts[1]}')
+        job = Job(uid, title, location or '', f'https://{domain}/en-US/{site}/{parts[1]}',
+                  description=description)
         if uid not in jobs or timestamp > jobs[uid][0]:
             jobs[uid] = (timestamp, job)
     if not jobs:
@@ -197,9 +199,11 @@ def workday_batch(boards):
                                 'autoload_known_extensions': False}) as db:
         if db.execute('select count(*) from read_parquet(?)', [path]).fetchone()[0] != expected:
             raise ValueError('Workday row count mismatch')
-        entries = db.execute("""select title, location, url, fetched_at, is_stale from read_parquet(?)
+        entries = db.execute("""select title, location, url, fetched_at, is_stale,
+                                       case when regexp_matches(title, ?, 'i') then description end
+                         from read_parquet(?)
                          where ats_type = 'workday' and split_part(url, '/', 3) in (select unnest(?))""",
-                         [path, sorted({h for h, _ in hosts})])
+                         [STUDENT.pattern, path, sorted({h for h, _ in hosts})])
         while chunk := entries.fetchmany(4096):
             for row in chunk:
                 p = urlsplit(row[2])

@@ -3,6 +3,8 @@ import json
 import re
 from datetime import datetime, timezone
 
+from education import DEGREES
+
 MAX_MISSING = 10
 MIN_COMPANIES = 439
 PRIORITY = {35, 36, 38, 39, 51, 52, 53, 58, 96, 113, 119, 121, 158, 231, 440}
@@ -51,6 +53,11 @@ def build(companies, sources, results, previous, now):
                 if cid == '245' and not re.search(r'Borealis', row['title'], re.I):
                     continue
                 job = {k: row[k] for k in ('id', 'title', 'location', 'url')}
+                degrees = [level for level in DEGREES if level in row.get('degrees', [])]
+                if degrees and row.get('degreeSource') in ('title', 'description'):
+                    job.update(degrees=degrees, degreeSource=row['degreeSource'])
+                if row.get('csMajor') is True:
+                    job['csMajor'] = True
                 if cid == '245':
                     job['id'] = re.sub(r'^(R-\d+)-\d+$', r'\1', job['id'])
                 matched.add(job['id'])

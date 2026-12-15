@@ -1,11 +1,18 @@
 """Public listing validation, requests and pagination."""
+import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+
+STUDENT = re.compile(
+    r'\b(?:intern(?:s|ships?)?|co[- ]?op(?:s|erative education)?|working student|student'
+    r'|summer (?:analyst|associate)|placement student|stagiaire|praktik\w*|werkstudent\w*)\b'
+    r'|^stage\s*[-:–]|^stage (?:en|de|ingénieur)\b'
+    r'|实习|實習|インターン|인턴', re.I)
 
 
 @dataclass(frozen=True)
@@ -14,6 +21,7 @@ class Job:
     title: str
     location: str
     url: str
+    description: str | None = field(default=None, repr=False, compare=False, kw_only=True)
 
     def __post_init__(self):
         p = urlsplit(self.url)

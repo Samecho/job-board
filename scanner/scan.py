@@ -2,7 +2,6 @@
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import asdict
 from pathlib import Path
 import json
 import re
@@ -11,17 +10,13 @@ import time
 from email.utils import parsedate_to_datetime
 
 from boards import read_board, career_page, EMPTY_CAMPUS, confirm_openevidence_empty
-from common import Client, Incomplete, error_text
+from common import Client, Incomplete, STUDENT, error_text
+from education import education_tags
 import mirrors
 from snapshot import publish, MIN_COMPANIES
 
 ROOT = Path(__file__).resolve().parent
 TIERS = ('S+', 'S', 'A+', 'A', 'B+')
-STUDENT = re.compile(
-    r'\b(?:intern(?:s|ships?)?|co[- ]?op(?:s|erative education)?|working student|student'
-    r'|summer (?:analyst|associate)|placement student|stagiaire|praktik\w*|werkstudent\w*)\b'
-    r'|^stage\s*[-:–]|^stage (?:en|de|ingénieur)\b'
-    r'|实习|實習|インターン|인턴', re.I)
 
 
 def catalog():
@@ -48,6 +43,12 @@ def retry_after(exc):
     return 0
 
 
+def listing(job):
+    # Only classified signals, never full descriptions, leave the board adapter.
+    return dict(id=job.id, title=job.title, location=job.location, url=job.url,
+                **education_tags(job.title, job.description))
+
+
 def scan_board(board, url=None):
     mirror_time = None
     retry_at = 0
@@ -71,7 +72,7 @@ def scan_board(board, url=None):
                               or (board == 'ashby:openevidence' and bool(mirror_time))
                                or board.removeprefix('gh:') in EMPTY_CAMPUS)
                               and not error and not jobs,
-            'jobs': [asdict(job) for job in jobs if STUDENT.search(job.title) or
+            'jobs': [listing(job) for job in jobs if STUDENT.search(job.title) or
                      board in ('amazon:intern', 'campus:google', 'campus:apple', 'site:deshaw',
                                'site:netapp', 'render:alibaba', 'kuaishou:campus')]}
 
@@ -123,7 +124,7 @@ def bulk_workday(boards):
         return {}
     results = {}
     for board, (jobs, timestamp) in batches.items():
-        candidates = [asdict(job) for job in jobs if STUDENT.search(job.title)]
+        candidates = [listing(job) for job in jobs if STUDENT.search(job.title)]
         results[board] = {'source': 'mirror:' + board, 'count': len(jobs), 'error': None,
                           'mirrorAsOf': timestamp, 'jobs': candidates}
         print(board, len(jobs), len(candidates), 'via public snapshot', timestamp, flush=True)

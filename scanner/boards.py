@@ -13,14 +13,14 @@ from careers import ADAPTERS as CAREERS
 
 def greenhouse(get, key):
     base = f'https://boards-api.greenhouse.io/v1/boards/{key}'
-    data = get(base + '/jobs')
+    data = get(base + '/jobs', params={'content': 'true'})
     if not data['jobs'] and key in EMPTY_CAMPUS:
         doc = BeautifulSoup(get(f'https://job-boards.greenhouse.io/{key}', html=True), 'html.parser')
         if (get(base)['name'] != EMPTY_CAMPUS[key] or data['meta']['total'] != 0
                 or 'There are no current openings.' not in doc.get_text(' ', strip=True)):
             raise ValueError('unconfirmed board status')
     return unique([Job(str(j['id']), j['title'], j['location']['name'],
-                       re.sub('^http://', 'https://', j['absolute_url']))
+                       re.sub('^http://', 'https://', j['absolute_url']), description=j.get('content'))
                    for j in data['jobs']], data['meta']['total'])
 
 
@@ -46,7 +46,7 @@ def ashby(get, key):
             raise ValueError('unconfirmed OpenEvidence response')
     return unique([Job(j['id'], j['title'], ' / '.join(dict.fromkeys(
         [j.get('location') or ''] + [s['location'] for s in j.get('secondaryLocations') or []])),
-        j['jobUrl']) for j in data['jobs'] if j.get('isListed', True)])
+        j['jobUrl'], description=j.get('descriptionPlain')) for j in data['jobs'] if j.get('isListed', True)])
 
 
 def confirm_openevidence_empty(get):
@@ -72,8 +72,15 @@ def lever(get, key, eu=False):
         current = get('https://api.lifeatspotify.com/wp-json/animal/v1/job/search')
         if 'No job postings currently open' not in page or current['result'] != []:
             raise ValueError('Spotify directories disagree')
-    return unique([Job(j['id'], j['text'], ' / '.join(j['categories'].get('allLocations')
-        or [j['categories'].get('location') or '']), j['hostedUrl']) for j in data])
+    jobs = []
+    for j in data:
+        locations = j['categories'].get('allLocations') or [j['categories'].get('location') or '']
+        sections = [j.get('descriptionPlain') or '']
+        for block in j.get('lists') or []:
+            sections.extend([block.get('text') or '', block.get('content') or ''])
+        jobs.append(Job(j['id'], j['text'], ' / '.join(locations), j['hostedUrl'],
+                        description='\n'.join(sections)))
+    return unique(jobs)
 
 
 def walmart_detail(get, listing):
@@ -189,7 +196,7 @@ def amazon(get, key):
         if data.get('error') or data['hits'] >= 10000:
             raise ValueError('internship filter or result cap')
         return data['hits'], [Job(str(j['id_icims']), j['title'].strip(), j['location'],
-                                  base + j['job_path']) for j in data['jobs']]
+                                  base + j['job_path'], description=j.get('basic_qualifications')) for j in data['jobs']]
     return paged(page, 100)
 
 
@@ -206,7 +213,8 @@ def jibe(get, key):
             params['keywords'] = 'intern'
         data = get(base + '/api/jobs', params=params)
         return data['totalCount'], [Job(j['slug'], j['title'], j['full_location'],
-            base + path + j['slug']) for j in (row['data'] for row in data['jobs'])]
+            base + path + j['slug'], description=j.get('qualifications') or j.get('description'))
+            for j in (row['data'] for row in data['jobs'])]
     return paged(page, 100)
 
 
@@ -226,7 +234,7 @@ def eightfold(get, key):
         data = get(base + '/api/pcsx/search', params={'domain': key + '.com',
                                                       'query': 'intern', 'start': offset})['data']
         return data['count'], [Job(str(j['displayJobId']), j['name'], ' / '.join(j['locations']),
-            base + j['positionUrl']) for j in data['positions']]
+            base + j['positionUrl'], description=j.get('description')) for j in data['positions']]
     return paged(page, 10)
 
 
@@ -302,7 +310,8 @@ def oracle(get, key):
                f'limit={size},offset={offset},{term}sortBy=POSTING_DATES_DESC')
         data = get(url)['items'][0]
         return data['TotalJobsCount'], [Job(str(j['Id']), j['Title'], j.get('PrimaryLocation') or '',
-                f"{base}/hcmUI/CandidateExperience/en/sites/{site}/job/{j['Id']}")
+                f"{base}/hcmUI/CandidateExperience/en/sites/{site}/job/{j['Id']}",
+                description=j.get('ExternalQualificationsStr'))
                 for j in data['requisitionList']]
     return paged(page, 25 if key in ('jpmc', 'ford') else 100)
 
