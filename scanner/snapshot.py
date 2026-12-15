@@ -53,6 +53,10 @@ def build(companies, sources, results, previous, now):
                 if cid == '245' and not re.search(r'Borealis', row['title'], re.I):
                     continue
                 job = {k: row[k] for k in ('id', 'title', 'location', 'url')}
+                if row.get('analysis'):
+                    job['analysis'] = {k: v for k, v in row['analysis'].items() if k in (
+                        'source', 'skills', 'flags', 'sponsorship', 'modelReview', 'terms', 'termSource',
+                        'starts', 'termConflict', 'graduation', 'deadline', 'posted', 'cap')}
                 degrees = [level for level in DEGREES if level in row.get('degrees', [])]
                 if degrees and row.get('degreeSource') in ('title', 'description'):
                     job.update(degrees=degrees, degreeSource=row['degreeSource'])
@@ -70,6 +74,9 @@ def build(companies, sources, results, previous, now):
                 job['companyId'] = cid
                 key = job_key(job)
                 if key in current:
+                    if (job.get('analysis', {}).get('source') == 'description'
+                            and current[key].get('analysis', {}).get('source') != 'description'):
+                        current[key].update(job)
                     continue
                 job['firstSeen'] = old.get(key, {}).get('firstSeen', today)
                 job['lastSeen'] = today
@@ -85,6 +92,7 @@ def build(companies, sources, results, previous, now):
     verified = {c['id'] for c in coverage if not c['issues']}
     missing = len(companies) - len(verified)
     observed = len(current)
+    analyzed = sum(j.get('analysis', {}).get('source') == 'description' for j in current.values())
     # Absence only counts once per fully fetched day. Never close a role on network failure.
     for key, job in old.items():
         if key in current or job['companyId'] not in companies:
@@ -101,7 +109,7 @@ def build(companies, sources, results, previous, now):
              'mirrored': sum(bool(c['mirrors']) and not c['via'] and not c['issues'] for c in coverage),
              'unconfigured': sum(not sources.get(k, {}).get('boards') for k in companies),
              'partial': sum(bool(c['issues']) and c['count'] > 0 for c in coverage),
-             'current': observed,
+             'current': observed, 'descriptions': analyzed,
              'priorityMissing': [c['name'] for c in coverage if c['issues'] and c['priority']],
              'limit': MAX_MISSING}
     return dict(version=1, generatedAt=now, stats=stats, companies=coverage, jobs=jobs)
@@ -112,7 +120,8 @@ def report(data):
     lines = ['# InternRadar daily scan', '', data['generatedAt'], '',
              f"Complete sources: **{s['complete']}/{s['companies']}**. "
              f"Unverified: **{s['missing']}** (limit {MAX_MISSING}). "
-             f"Internship candidates seen: **{s['current']}**.",
+             f"Internship candidates seen: **{s['current']}**. "
+             f"Listings with description text (250+ characters): **{s.get('descriptions', 0)}**.",
              '', f"{s['mirrored']} company checks used [Stapply](https://data.stapply.ai/sources) "
              f"public snapshots. Another {s['shared']} checked the successor or parent board for "
              'explicit title matches, not a separate feed. Unlabelled team openings may be missed.', '',

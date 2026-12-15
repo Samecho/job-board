@@ -40,17 +40,20 @@ def levels(text):
     return [name for name, pattern in DEGREES.items() if pattern.search(text)]
 
 
-def study_lines(description):
+def plain_text(description):
     text = unescape(description[:100000])
     if re.search(r'<(?:p|br|div|li|span|strong|ul|h\d)\b', text, re.I):
         try:
             html = BeautifulSoup(text, 'html.parser')
         except ParserRejectedMarkup:
-            return  # Optional description markup must not invalidate the entire board.
+            return ''  # Optional description markup must not invalidate the entire board.
         for node in html.find_all(['li', 'p', 'br', 'h2', 'h3', 'h4']):
             node.insert_after('\n')
         text = html.get_text(' ')
+    return text
 
+
+def study_lines(text):
     optional = False
     for line in re.split(r'\n|(?<=[a-z]{2}[.!?])\s+(?=[A-Z])', text):
         line = normalize(line)
@@ -78,13 +81,13 @@ def study_lines(description):
         yield line
 
 
-def education_tags(title, description=''):
+def education_tags(title, description='', *, plain=False):
     """Prefer the specific posting title over generic campus program boilerplate."""
     explicit = levels(normalize(title))
     found = set()
     tags = {}
     if isinstance(description, str) and description:
-        for line in study_lines(description):
+        for line in study_lines(description if plain else plain_text(description)):
             studying = STUDY.search(line)
             if CS_MAJOR.search(line) and (studying or re.search(r'\b(?:students?|majors?)\b', line)):
                 tags['csMajor'] = True

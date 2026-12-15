@@ -22,6 +22,8 @@ class Job:
     location: str
     url: str
     description: str | None = field(default=None, repr=False, compare=False, kw_only=True)
+    posted: str | None = field(default=None, compare=False, kw_only=True)
+    deadline: str | None = field(default=None, compare=False, kw_only=True)
 
     def __post_init__(self):
         p = urlsplit(self.url)

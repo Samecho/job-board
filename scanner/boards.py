@@ -20,7 +20,8 @@ def greenhouse(get, key):
                 or 'There are no current openings.' not in doc.get_text(' ', strip=True)):
             raise ValueError('unconfirmed board status')
     return unique([Job(str(j['id']), j['title'], j['location']['name'],
-                       re.sub('^http://', 'https://', j['absolute_url']), description=j.get('content'))
+                       re.sub('^http://', 'https://', j['absolute_url']), description=j.get('content'),
+                       posted=j.get('first_published'))
                    for j in data['jobs']], data['meta']['total'])
 
 
@@ -46,7 +47,8 @@ def ashby(get, key):
             raise ValueError('unconfirmed OpenEvidence response')
     return unique([Job(j['id'], j['title'], ' / '.join(dict.fromkeys(
         [j.get('location') or ''] + [s['location'] for s in j.get('secondaryLocations') or []])),
-        j['jobUrl'], description=j.get('descriptionPlain')) for j in data['jobs'] if j.get('isListed', True)])
+        j['jobUrl'], description=j.get('descriptionPlain'), posted=j.get('publishedAt'))
+        for j in data['jobs'] if j.get('isListed', True)])
 
 
 def confirm_openevidence_empty(get):
@@ -78,6 +80,7 @@ def lever(get, key, eu=False):
         sections = [j.get('descriptionPlain') or '']
         for block in j.get('lists') or []:
             sections.extend([block.get('text') or '', block.get('content') or ''])
+        sections.append(j.get('additionalPlain') or '')
         jobs.append(Job(j['id'], j['text'], ' / '.join(locations), j['hostedUrl'],
                         description='\n'.join(sections)))
     return unique(jobs)
@@ -196,7 +199,11 @@ def amazon(get, key):
         if data.get('error') or data['hits'] >= 10000:
             raise ValueError('internship filter or result cap')
         return data['hits'], [Job(str(j['id_icims']), j['title'].strip(), j['location'],
-                                  base + j['job_path'], description=j.get('basic_qualifications')) for j in data['jobs']]
+                                  base + j['job_path'], posted=j.get('posted_date'),
+                                  description='\n'.join([j.get('description') or '', 'Basic qualifications',
+                                                         j.get('basic_qualifications') or '', 'Preferred qualifications',
+                                                         j.get('preferred_qualifications') or '']))
+                              for j in data['jobs']]
     return paged(page, 100)
 
 
@@ -213,7 +220,7 @@ def jibe(get, key):
             params['keywords'] = 'intern'
         data = get(base + '/api/jobs', params=params)
         return data['totalCount'], [Job(j['slug'], j['title'], j['full_location'],
-            base + path + j['slug'], description=j.get('qualifications') or j.get('description'))
+            base + path + j['slug'], description='\n'.join([j.get('description') or '', j.get('qualifications') or '']))
             for j in (row['data'] for row in data['jobs'])]
     return paged(page, 100)
 
@@ -311,7 +318,7 @@ def oracle(get, key):
         data = get(url)['items'][0]
         return data['TotalJobsCount'], [Job(str(j['Id']), j['Title'], j.get('PrimaryLocation') or '',
                 f"{base}/hcmUI/CandidateExperience/en/sites/{site}/job/{j['Id']}",
-                description=j.get('ExternalQualificationsStr'))
+                description='\n'.join([j.get('ExternalDescriptionStr') or '', j.get('ExternalQualificationsStr') or '']))
                 for j in data['requisitionList']]
     return paged(page, 25 if key in ('jpmc', 'ford') else 100)
 

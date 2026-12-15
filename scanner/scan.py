@@ -11,7 +11,8 @@ from email.utils import parsedate_to_datetime
 
 from boards import read_board, career_page, EMPTY_CAMPUS, confirm_openevidence_empty
 from common import Client, Incomplete, STUDENT, error_text
-from education import education_tags
+from education import education_tags, plain_text
+from intelligence import analyze
 import mirrors
 from snapshot import publish, MIN_COMPANIES
 
@@ -45,8 +46,9 @@ def retry_after(exc):
 
 def listing(job):
     # Only classified signals, never full descriptions, leave the board adapter.
+    text = plain_text(job.description) if isinstance(job.description, str) else ''
     return dict(id=job.id, title=job.title, location=job.location, url=job.url,
-                **education_tags(job.title, job.description))
+                analysis=analyze(job, text), **education_tags(job.title, text, plain=True))
 
 
 def scan_board(board, url=None):

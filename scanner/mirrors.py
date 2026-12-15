@@ -132,11 +132,11 @@ def read(key):
         if db.execute('select count(*) from read_parquet(?)', [path]).fetchone()[0] != expected:
             raise ValueError('mirror row count mismatch')
         rows = db.execute('''select ats_id, title, location, url, fetched_at, is_stale, requisition_id,
-                                    case when regexp_matches(title, ?, 'i') then description end
+                                    case when regexp_matches(title, ?, 'i') then description end, posted_at, application_deadline
                              from read_parquet(?) where company = ? and ats_type = ?''',
                           [STUDENT.pattern, path, company, ats]).fetchall()
     jobs, timestamps = [], set()
-    for uid, title, location, url, timestamp, stale, req, description in rows:
+    for uid, title, location, url, timestamp, stale, req, description, posted, deadline in rows:
         if not url.startswith(prefixes):
             if key == 'deepseek':
                 continue  # Other High-Flyer boards do not belong to DeepSeek.
@@ -146,7 +146,7 @@ def read(key):
         if key == 'microsoft':
             uid = req or uid
             url = url.replace('microsoft.eightfold.ai/', 'apply.careers.microsoft.com/')
-        jobs.append(Job(str(uid), title, location or '', url, description=description))
+        jobs.append(Job(str(uid), title, location or '', url, description=description, posted=posted, deadline=deadline))
         timestamps.add(timestamp)
     if not jobs:
         raise ValueError('no employer rows')
@@ -161,7 +161,7 @@ def workday_rows(board, rows):
     domain = host + '.myworkdayjobs.com'
     jobs = {}
     times = set()
-    for title, location, url, timestamp, stale, description in rows:
+    for title, location, url, timestamp, stale, description, *dates in rows:
         p = urlsplit(url)
         path = p.path.removeprefix('/en-US/')
         parts = path.lstrip('/').split('/', 1)
@@ -175,7 +175,7 @@ def workday_rows(board, rows):
         # Several locations may link to the same requisition. Keep the newest canonical link.
         uid = parts[1].rsplit('_', 1)[-1]
         job = Job(uid, title, location or '', f'https://{domain}/en-US/{site}/{parts[1]}',
-                  description=description)
+                  description=description, posted=dates[0] if dates else None, deadline=dates[1] if dates else None)
         if uid not in jobs or timestamp > jobs[uid][0]:
             jobs[uid] = (timestamp, job)
     if not jobs:
@@ -200,7 +200,7 @@ def workday_batch(boards):
         if db.execute('select count(*) from read_parquet(?)', [path]).fetchone()[0] != expected:
             raise ValueError('Workday row count mismatch')
         entries = db.execute("""select title, location, url, fetched_at, is_stale,
-                                       case when regexp_matches(title, ?, 'i') then description end
+                                       case when regexp_matches(title, ?, 'i') then description end, posted_at, application_deadline
                          from read_parquet(?)
                          where ats_type = 'workday' and split_part(url, '/', 3) in (select unnest(?))""",
                          [STUDENT.pattern, path, sorted({h for h, _ in hosts})])
