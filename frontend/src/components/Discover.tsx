@@ -97,7 +97,7 @@ function Results({ data, applications, companies, profile, open }: Props & { dat
   const baseline = rows.every(r => r.job.firstSeen === day);
   const select = (key: "region" | "field" | "degree" | "term" | "tier", label: string, options: string[]) => (
     <select aria-label={label} value={filters[key]} onChange={e => change({ [key]: e.target.value })}>
-      <option value="">{label}</option>
+      {!options.includes(label) && <option value="">{label}</option>}
       {options.map(value => <option key={value}>{value}</option>)}
     </select>
   );
@@ -111,7 +111,7 @@ function Results({ data, applications, companies, profile, open }: Props & { dat
     <div className="tools">
       <SearchBox value={query} change={query => change({ query })} placeholder="Search jobs, companies, cities or IDs" />
       {select("region", personal ? "All US & Canada" : "All locations", Object.keys(listingRegions("")))}
-      {select("field", personal ? "All CS fields" : "All roles", roleOptions)}
+      {select("field", personal ? allCS : "All roles", roleOptions)}
       {select("degree", "All degrees", degreeOptions)}
       {select("term", "All terms", termOptions)}
       {select("tier", "All tiers", tiers)}
