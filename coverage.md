@@ -1,8 +1,8 @@
 # InternRadar daily scan
 
-2026-12-15T23:15:42+00:00
+2026-12-15T23:26:07+00:00
 
-Complete sources: **428/439**. Unverified: **11** (limit 10). Internship candidates seen: **7037**. Listings with description text (250+ characters): **5390**.
+Complete sources: **431/439**. Unverified: **8** (limit 10). Internship candidates seen: **7268**. Listings with description text (250+ characters): **5582**.
 
 81 company checks used [Stapply](https://data.stapply.ai/sources) public snapshots. Another 14 checked the successor or parent board for explicit title matches, not a separate feed. Unlabelled team openings may be missed.
 
@@ -10,7 +10,6 @@ Complete sources: **428/439**. Unverified: **11** (limit 10). Internship candida
 
 | Company | Tier | Reason |
 |---|---|---|
-| [Qualcomm](https://qualcomm.com/careers) | A+ | eightfold:qualcomm: HTTP 429 |
 | [Astral](https://astral.sh/careers) | A | Acquisition announcement only; hiring channel unconfirmed |
 | [Cadence Design Systems](https://cadence.com/careers) | A+ | campusmap:cadence.wd1/University_Talent_Intern: HTTP 429 |
 | [Citadel](https://citadel.com/careers) | S | No verified board; page:12: HTTP 403 |
@@ -18,9 +17,7 @@ Complete sources: **428/439**. Unverified: **11** (limit 10). Internship candida
 | [Decart](https://www.decart.ai/careers) | A | ashby:decart-ai: HTTP 404 |
 | [Defence Research and Development Canada](https://www.canada.ca/en/defence-research-development/corporate/job-opportunities.html) | B+ | No verified board; page:482: careers page only |
 | [MathWorks](https://mathworks.com/careers) | A | No verified board; page:382: HTTP 403 |
-| [TSMC](https://tsmc.com/careers) | A | avature:tsmc: HTTP 403 |
 | [Untether AI](https://www.untether.ai/careers) | B+ | Team moved; no confirmed successor recruitment board |
-| [Walmart Global Tech](https://careers.walmart.com/us/en/global-tech) | B+ | wd:walmart.wd504/WalmartExternal: HTTP 429 |
 
 ## Company checks
 
@@ -44,7 +41,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Millennium](https://mlp.com/careers) | A | mirror:mlp | 270 | 0 | Passed via mirror:mlp (2026-12-15T12:04:56.895484+00:00) |
 | [Point72](https://point72.com/careers) | A | gh:point72 | 197 | 20 | Passed |
 | [AQR Capital Management](https://aqr.com/careers) | A | gh:aqr | 49 | 1 | Passed |
-| [OpenAI](https://openai.com/careers) | S+ | ashby:openai | 901 | 0 | Passed |
+| [OpenAI](https://openai.com/careers) | S+ | ashby:openai | 902 | 0 | Passed |
 | [Anthropic](https://anthropic.com/careers) | S+ | gh:anthropic | 720 | 0 | Passed |
 | [Google DeepMind](https://deepmind.google/careers) | S+ | campus:deepmind | 131 | 0 | Passed |
 | [Safe Superintelligence](https://ssi.inc/careers) | A | ssi:all | 1 | 0 | Passed |
@@ -56,7 +53,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Cohere](https://cohere.com/careers) | A+ | ashby:cohere | 125 | 0 | Passed |
 | [Scale AI](https://scale.com/careers) | A | gh:scaleai | 165 | 3 | Passed |
 | [Hugging Face](https://huggingface.co/careers) | A+ | workable:huggingface | 7 | 0 | Passed |
-| [Runway](https://runwayml.com/careers) | A+ | ashby:runway-ml | 37 | 0 | Passed |
+| [Runway](https://runwayml.com/careers) | A+ | ashby:runway-ml | 36 | 0 | Passed |
 | [ElevenLabs](https://elevenlabs.io/careers) | A+ | ashby:ElevenLabs | 92 | 0 | Passed |
 | [Harvey](https://harvey.ai/careers) | A | ashby:harvey | 340 | 0 | Passed |
 | [Character.AI](https://character.ai/careers) | A | ashby:character | 13 | 0 | Passed |
@@ -65,7 +62,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Google](https://google.com/careers) | S | campus:google | 40 | 40 | Passed |
 | [Meta](https://meta.com/careers) | S | mirror:meta | 1427 | 161 | Passed via mirror:meta (2026-12-15T10:30:13.296267+00:00) |
 | [Apple](https://apple.com/careers) | S | campus:apple | 122 | 122 | Passed |
-| [Microsoft](https://microsoft.com/careers) | S | eightfold:microsoft | 2050 | 92 | Passed via mirror:microsoft (2026-12-15T12:04:32.147118+00:00) after HTTP 429 |
+| [Microsoft](https://microsoft.com/careers) | S | eightfold:microsoft | 108 | 97 | Passed |
 | [Netflix](https://netflix.com/careers) | A+ | eightfold:netflix | 5 | 3 | Passed |
 | [SpaceX](https://spacex.com/careers) | S | gh:spacex | 3524 | 13 | Passed |
 | [Databricks](https://databricks.com/careers) | S | gh:databricks | 785 | 12 | Passed |
@@ -75,16 +72,16 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Cloudflare](https://cloudflare.com/careers) | A+ | gh:cloudflare | 554 | 7 | Passed |
 | [Snowflake](https://snowflake.com/careers) | A+ | ashby:snowflake | 405 | 9 | Passed |
 | [GitHub](https://www.github.careers/careers-home) | A+ | jibe:github | 94 | 0 | Passed |
-| [Roblox](https://roblox.com/careers) | A+ | gh:roblox | 252 | 3 | Passed |
+| [Roblox](https://roblox.com/careers) | A+ | gh:roblox | 255 | 3 | Passed |
 | [ByteDance](https://jobs.bytedance.com/en/) | A+ | mirror:bytedance | 1335 | 207 | Passed via mirror:bytedance (2026-12-15T11:25:09.571529+00:00) |
 | [Tesla](https://tesla.com/careers) | A+ | mirror:tesla | 8504 | 424 | Passed via mirror:tesla (2026-12-15T02:40:35.809105+00:00) |
-| [Amazon](https://amazon.com/careers) | S | amazon:intern | 638 | 638 | Passed |
+| [Amazon](https://amazon.com/careers) | S | amazon:intern | 637 | 637 | Passed |
 | [AMD](https://amd.com/careers) | A+ | jibe:amd | 1224 | 2 | Passed |
 | [Arm](https://arm.com/careers) | A+ | site:arm | 171 | 26 | Passed |
 | [ASML](https://asml.com/careers) | A | wd:asml.wd3/asmlext1 | 917 | 140 | Passed via mirror:wd:asml.wd3/asmlext1 (2026-12-15T00:06:43.776545+00:00) |
-| [TSMC](https://tsmc.com/careers) | A | avature:tsmc, sf:tsmc | 133 | 1 | Partial |
+| [TSMC](https://tsmc.com/careers) | A | avature:tsmc, sf:tsmc | 165 | 30 | Passed |
 | [Broadcom](https://broadcom.com/careers) | A+ | wd:broadcom.wd1/External_Career | 535 | 0 | Passed via mirror:wd:broadcom.wd1/External_Career (2026-12-15T00:50:23.770575+00:00) |
-| [Qualcomm](https://qualcomm.com/careers) | A+ | eightfold:qualcomm | 0 | 0 | Unverified |
+| [Qualcomm](https://qualcomm.com/careers) | A+ | eightfold:qualcomm | 126 | 116 | Passed |
 | [Samsung](https://samsung.com/careers) | B+ | wd:sec.wd3/Samsung_Careers, gh:samsungsemiconductor | 665 | 36 | Passed via mirror:wd:sec.wd3/Samsung_Careers (2026-12-15T00:43:07.514758+00:00) |
 | [Micron](https://micron.com/careers) | B+ | wd:micron.wd1/External | 3078 | 228 | Passed via mirror:wd:micron.wd1/External (2026-12-15T00:40:35.821531+00:00) |
 | [Marvell](https://marvell.com/careers) | A | wd:marvell.wd1/MarvellCareers, wd:marvell.wd1/MarvellCareers2 | 461 | 113 | Passed via mirror:wd:marvell.wd1/MarvellCareers (2026-12-15T00:34:53.592717+00:00) via mirror:wd:marvell.wd1/MarvellCareers2 (2026-12-15T12:00:58.156136+00:00) |
@@ -116,7 +113,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Rippling](https://rippling.com/careers) | A | mirror:rippling | 438 | 3 | Passed via mirror:rippling (2026-12-15T12:42:55.747927+00:00) |
 | [Notion](https://notion.so/careers) | A+ | ashby:notion | 172 | 4 | Passed |
 | [Discord](https://discord.com/careers) | A | gh:discord | 28 | 0 | Passed |
-| [DoorDash](https://doordash.com/careers) | A | gh:doordashcanada, gh:doordashusa | 435 | 10 | Passed |
+| [DoorDash](https://doordash.com/careers) | A | gh:doordashcanada, gh:doordashusa | 431 | 10 | Passed |
 | [Instacart](https://instacart.com/careers) | A | gh:instacart | 109 | 2 | Passed |
 | [Reddit](https://reddit.com/careers) | A+ | gh:reddit | 182 | 0 | Passed |
 | [Pinterest](https://pinterest.com/careers) | A | gh:pinterest | 138 | 16 | Passed |
@@ -125,7 +122,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Plaid](https://plaid.com/careers) | A | ashby:plaid | 134 | 0 | Passed |
 | [Robinhood](https://robinhood.com/careers) | A | gh:robinhood | 186 | 24 | Passed |
 | [Block](https://block.xyz/careers) | A | gh:block | 176 | 2 | Passed |
-| [Affirm](https://affirm.com/careers) | B+ | gh:affirm | 219 | 3 | Passed |
+| [Affirm](https://affirm.com/careers) | B+ | gh:affirm | 220 | 3 | Passed |
 | [Adyen](https://adyen.com/careers) | A | gh:adyen | 232 | 0 | Passed |
 | [Shopify](https://shopify.com/careers) | A+ | shopify:all | 116 | 0 | Passed |
 | [Wealthsimple](https://wealthsimple.com/careers) | A | ashby:wealthsimple | 21 | 0 | Passed |
@@ -145,13 +142,13 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Samsara](https://samsara.com/careers) | A | gh:samsara | 304 | 1 | Passed |
 | [Morgan Stanley](https://morganstanley.com/careers) | B+ | mirror:morgan | 1028 | 4 | Passed via mirror:morgan (2026-12-15T12:04:29.940604+00:00) |
 | [Goldman Sachs](https://goldmansachs.com/careers) | A | oracle:goldman | 157 | 121 | Passed |
-| [JPMorgan Chase](https://jpmorganchase.com/careers) | B+ | oracle:jpmc | 3017 | 32 | Passed |
+| [JPMorgan Chase](https://jpmorganchase.com/careers) | B+ | oracle:jpmc | 3019 | 32 | Passed |
 | [Capital One](https://capitalone.com/careers) | A | wd:capitalone.wd12/Capital_One | 16 | 16 | Passed |
 | [Mastercard](https://mastercard.com/careers) | B+ | wd:mastercard.wd1/Campus | 7 | 6 | Passed via mirror:wd:mastercard.wd1/Campus (2026-12-15T12:00:59.454634+00:00) |
 | [Visa](https://visa.com/careers) | B+ | wd:visa.wd5/Visa | 1006 | 9 | Passed via mirror:wd:visa.wd5/Visa (2026-12-15T00:55:58.993498+00:00) |
 | [Bloomberg](https://bloomberg.com/careers) | A+ | avature:bloomberg | 165 | 6 | Passed |
 | [Nasdaq](https://nasdaq.com/careers) | B+ | wd:nasdaq.wd1/Global_External_Site | 2 | 0 | Passed via mirror:wd:nasdaq.wd1/Global_External_Site (2026-12-15T12:05:33.017322+00:00) |
-| [Intercontinental Exchange](https://ice.com/careers) | B+ | jibe:ice | 284 | 27 | Passed |
+| [Intercontinental Exchange](https://ice.com/careers) | B+ | jibe:ice | 285 | 27 | Passed |
 | [Thomson Reuters](https://thomsonreuters.com/careers) | B+ | wd:thomsonreuters.wd5/External_Career_Site | 600 | 3 | Passed via mirror:wd:thomsonreuters.wd5/External_Career_Site (2026-12-15T00:45:42.955297+00:00) |
 | [Arista Networks](https://arista.com/careers) | A+ | smart:AristaNetworks | 226 | 2 | Passed |
 | [Palo Alto Networks](https://paloaltonetworks.com/careers) | A+ | wd:paloaltonetworks.wd5/panwexternalcareers | 1311 | 25 | Passed via mirror:wd:paloaltonetworks.wd5/panwexternalcareers (2026-12-15T00:10:35.870386+00:00) |
@@ -183,15 +180,15 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Anduril](https://anduril.com/careers) | A+ | gh:andurilindustries | 2608 | 43 | Passed |
 | [Figure AI](https://figure.ai/careers) | A+ | gh:figureai | 112 | 10 | Passed |
 | [Waabi](https://waabi.ai/careers) | A+ | lever:waabi | 69 | 3 | Passed |
-| [Zoox](https://zoox.com/careers) | A | lever:zoox | 262 | 26 | Passed |
+| [Zoox](https://zoox.com/careers) | A | lever:zoox | 264 | 26 | Passed |
 | [Aurora](https://aurora.tech/careers) | A | ashby:aurora-operations-inc | 78 | 1 | Passed |
-| [Shield AI](https://shield.ai/careers) | A+ | ashby:shield | 720 | 21 | Passed |
+| [Shield AI](https://shield.ai/careers) | A+ | ashby:shield | 721 | 21 | Passed |
 | [Skydio](https://skydio.com/careers) | A | ashby:skydio | 192 | 24 | Passed |
 | [Zipline](https://flyzipline.com/careers) | A | gh:flyzipline | 278 | 9 | Passed |
 | [Boston Dynamics](https://bostondynamics.com/careers) | A | wd:bostondynamics.wd1/Boston_Dynamics | 89 | 11 | Passed via mirror:wd:bostondynamics.wd1/Boston_Dynamics (2026-12-15T12:01:53.276792+00:00) |
 | [Sanctuary AI](https://sanctuary.ai/careers) | B+ | embedded:sanctuary | 11 | 2 | Passed |
 | [Intuitive Surgical](https://intuitive.com/careers) | A | smart:Intuitive | 839 | 16 | Passed |
-| [Rocket Lab](https://rocketlabusa.com/careers) | A | gh:rocketlab | 557 | 37 | Passed |
+| [Rocket Lab](https://rocketlabusa.com/careers) | A | gh:rocketlab | 556 | 36 | Passed |
 | [Blue Origin](https://blueorigin.com/careers) | A | wd:blueorigin.wd5/blueorigin | 1873 | 48 | Passed via mirror:wd:blueorigin.wd5/blueorigin (2026-12-15T00:12:16.812999+00:00) |
 | [Relativity Space](https://relativityspace.com/careers) | A | gh:relativity | 369 | 0 | Passed |
 | [MDA Space](https://mda.space/careers) | A | mirror:mda, mirror:mda-us | 252 | 1 | Passed via mirror:mda (2026-12-15T12:44:19.798301+00:00) via mirror:mda-us (2026-12-15T12:44:19.073414+00:00) |
@@ -210,7 +207,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Borealis AI](https://borealisai.com/careers) | B+ | phenom:borealis, wd:rbc.wd3/RBCEARLYTALENT1 | 158 | 2 | Passed via mirror:wd:rbc.wd3/RBCEARLYTALENT1 (2026-12-15T00:40:58.419833+00:00) |
 | [Vector Institute](https://vectorinstitute.ai/careers) | B+ | mirror:vector | 1 | 0 | Passed via mirror:vector (2026-12-15T13:47:38.495088+00:00) |
 | [Clio](https://clio.com/careers) | B+ | wd:clio.wd3/ClioCareerSite | 153 | 0 | Passed via mirror:wd:clio.wd3/ClioCareerSite (2026-12-15T00:15:36.183383+00:00) |
-| [LinkedIn](https://careers.linkedin.com/) | A+ | smart:LinkedIn3 | 214 | 4 | Passed |
+| [LinkedIn](https://careers.linkedin.com/) | A+ | smart:LinkedIn3 | 215 | 4 | Passed |
 | [Twitch](https://www.twitch.tv/jobs/) | A | gh:twitch | 43 | 2 | Passed |
 | [Docker](https://docker.com/careers) | A | ashby:docker | 26 | 0 | Passed |
 | [Red Hat](https://redhat.com/careers) | A+ | wd:redhat.wd5/jobs | 149 | 11 | Passed via mirror:wd:redhat.wd5/jobs (2026-12-15T00:41:07.305670+00:00) |
@@ -241,7 +238,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Fastly](https://fastly.com/careers) | B+ | gh:fastly | 54 | 0 | Passed |
 | [Vanta](https://vanta.com/careers) | A | ashby:vanta | 47 | 0 | Passed |
 | [Rubrik](https://rubrik.com/careers) | A | gh:rubrik | 231 | 4 | Passed |
-| [Everpure](https://www.everpuredata.com/company/careers/opportunities.html) | A | gh:purestorage | 457 | 1 | Passed |
+| [Everpure](https://www.everpuredata.com/company/careers/opportunities.html) | A | gh:purestorage | 456 | 1 | Passed |
 | [Nutanix](https://nutanix.com/careers) | A | mirror:nutanix | 244 | 0 | Passed via mirror:nutanix (2026-12-15T12:44:08.369280+00:00) |
 | [CoreWeave](https://coreweave.com/careers) | A+ | gh:coreweave | 332 | 0 | Passed |
 | [Lambda](https://lambda.ai/careers) | A+ | ashby:lambda | 111 | 1 | Passed |
@@ -249,7 +246,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Cerebras](https://cerebras.ai/careers) | A+ | ashby:cerebras | 113 | 2 | Passed |
 | [Groq](https://groq.com/careers) | A+ | mirror:groq | 32 | 0 | Passed via mirror:groq (2026-12-15T14:00:21.251680+00:00) |
 | [SambaNova Systems](https://sambanova.ai/careers) | A | gh:sambanovasystems | 97 | 12 | Passed |
-| [Tenstorrent](https://tenstorrent.com/careers) | A+ | gh:tenstorrent | 139 | 0 | Passed |
+| [Tenstorrent](https://tenstorrent.com/careers) | A+ | gh:tenstorrent | 140 | 0 | Passed |
 | [SiFive](https://sifive.com/careers) | A | wd:sifive.wd1/sifivecareers | 127 | 2 | Passed via mirror:wd:sifive.wd1/sifivecareers (2026-12-15T12:09:12.998903+00:00) |
 | [Graphcore](https://graphcore.ai/careers) | B+ | gh:graphcore | 128 | 3 | Passed |
 | [Astera Labs](https://asteralabs.com/careers) | A | gh:asteralabs | 184 | 1 | Passed |
@@ -373,7 +370,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Abnormal Security](https://abnormal.ai/careers) | A | embedded:abnormal | 75 | 0 | Passed |
 | [Cyera](https://www.cyera.com/careers) | A | mirror:cyera | 233 | 0 | Passed via mirror:cyera (2026-12-15T12:55:28.328093+00:00) |
 | [Island](https://www.island.io/careers) | A | gh:island | 20 | 1 | Passed |
-| [Etched](https://www.etched.com/careers) | A+ | ashby:Etched | 125 | 17 | Passed |
+| [Etched](https://www.etched.com/careers) | A+ | ashby:Etched | 126 | 17 | Passed |
 | [Lightmatter](https://lightmatter.co/careers/) | A | gh:lightmatter | 85 | 22 | Passed |
 | [Mercury](https://mercury.com/jobs) | A | gh:mercury | 63 | 0 | Passed |
 | [Carta](https://carta.com/careers/) | B+ | gh:carta | 62 | 2 | Passed |
@@ -395,7 +392,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Nebius](https://careers.nebius.com/) | A+ | gh:nebius | 332 | 0 | Passed |
 | [Nscale](https://www.nscale.com/open-positions) | A+ | gh:nscaleoperationsukltd | 187 | 0 | Passed |
 | [Runpod](https://www.runpod.io/careers) | A | ashby:runpod | 19 | 0 | Passed |
-| [Generalist AI](https://generalistai.com/) | A+ | ashby:generalist | 37 | 0 | Passed |
+| [Generalist AI](https://generalistai.com/) | A+ | ashby:generalist | 35 | 0 | Passed |
 | [Fluidstack](https://www.fluidstack.io/) | A | ashby:fluidstack | 212 | 0 | Passed |
 | [Voleon](https://voleon.com/jobs/) | A | ashby:voleon | 60 | 2 | Passed |
 | [Quadrature Capital](https://job-boards.greenhouse.io/quadraturecapital) | A | gh:quadraturecapital | 3 | 1 | Passed |
@@ -406,7 +403,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Maven Securities](https://job-boards.greenhouse.io/mavensecuritiesholdingltd) | A | gh:mavensecuritiesholdingltd | 35 | 2 | Passed |
 | [TransMarket Group](https://www.transmarketgroup.com/careers) | A | gh:transmarketgroup | 17 | 3 | Passed |
 | [eBay](https://careers.ebayinc.com/) | A | wd:ebay.wd5/apply | 291 | 3 | Passed via mirror:wd:ebay.wd5/apply (2026-12-15T00:22:41.279923+00:00) |
-| [Expedia Group](https://careers.expediagroup.com/emerging-talent-and-careers/) | B+ | wd:expedia.wd108/search | 144 | 1 | Passed |
+| [Expedia Group](https://careers.expediagroup.com/emerging-talent-and-careers/) | B+ | wd:expedia.wd108/search | 146 | 1 | Passed |
 | [Booking.com](https://careers.booking.com/early-careers/) | A | jibe:booking | 109 | 0 | Passed |
 | [Zillow](https://www.zillow.com/careers/) | B+ | wd:zillow.wd5/Zillow_Group_External | 206 | 1 | Passed via mirror:wd:zillow.wd5/Zillow_Group_External (2026-12-15T00:49:22.511657+00:00) |
 | [Anyscale](https://www.anyscale.com/careers) | A+ | ashby:anyscale | 24 | 0 | Passed |
@@ -434,10 +431,10 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Ross Video](https://www.rossvideo.com/company/careers/) | B+ | directory:ross | 18 | 0 | Passed |
 | [Dayforce](https://www.dayforce.com/who-we-are/careers) | B+ | mirror:dayforce | 145 | 1 | Passed via mirror:dayforce (2026-12-15T12:10:54.489655+00:00) |
 | [Ai2](https://allenai.org/internships) | A+ | gh:thealleninstitute | 20 | 4 | Passed |
-| [Sakana AI](https://sakana.ai/careers/) | A+ | directory:sakana | 70 | 4 | Passed |
+| [Sakana AI](https://sakana.ai/careers/) | A+ | directory:sakana | 69 | 4 | Passed |
 | [Bending Spoons](https://jobs.bendingspoons.com/) | A | embedded:bending | 88 | 12 | Passed |
 | [NetApp](https://careers.netapp.com/category/internships-jobs/27600/8608640/1) | A | site:netapp | 12 | 12 | Passed |
-| [Walmart Global Tech](https://careers.walmart.com/us/en/global-tech) | B+ | wd:walmart.wd504/WalmartExternal | 0 | 0 | Unverified |
+| [Walmart Global Tech](https://careers.walmart.com/us/en/global-tech) | B+ | wd:walmart.wd504/WalmartExternal | 18367 | 83 | Passed via mirror:wd:walmart.wd504/WalmartExternal (2026-12-15T01:02:03.129332+00:00) |
 | [Khan Academy](https://www.khanacademy.org/careers) | B+ | gh:khanacademy | 5 | 0 | Passed |
 | [Wikimedia Foundation](https://wikimediafoundation.org/about/jobs/) | A | gh:wikimedia, gh:wikimediainternship | 15 | 0 | Passed |
 | [NASA Jet Propulsion Laboratory](https://www.jpl.nasa.gov/edu/internships/apply/) | A | wd:citjpl.wd5/Jobs | 147 | 8 | Passed via mirror:wd:citjpl.wd5/Jobs (2026-12-15T00:50:31.259645+00:00) |
@@ -463,7 +460,7 @@ Rows are before internship filtering. Shared counts refer to the parent board.
 | [Ansys](https://ansys.com/careers) | A | [Synopsys](https://www.ansys.com/careers) (shared): talentbrew:synopsys | 37 | 0 | Passed |
 | [Weights & Biases](https://wandb.ai/careers) | A+ | [CoreWeave](https://wandb.ai/site/careers/) (shared): gh:coreweave | 332 | 0 | Passed |
 | [Untether AI](https://www.untether.ai/careers) | B+ | [AMD](https://www.eetimes.com/untether-ai-shuts-down-engineering-team-joins-amd/) (shared): jibe:amd | 1224 | 0 | Partial |
-| [Astral](https://astral.sh/careers) | A | [OpenAI](https://astral.sh/blog/openai) (shared): ashby:openai | 901 | 0 | Partial |
+| [Astral](https://astral.sh/careers) | A | [OpenAI](https://astral.sh/blog/openai) (shared): ashby:openai | 902 | 0 | Partial |
 | [Turso](https://turso.tech/careers) | B+ | [Supabase](https://turso.tech/careers) (shared): ashby:supabase | 82 | 0 | Passed |
 | [Replicate](https://replicate.com/careers) | A | [Cloudflare](https://replicate.com/careers) (shared): gh:cloudflare | 554 | 0 | Passed |
 | [Langfuse](https://langfuse.com/careers) | A | [ClickHouse](https://langfuse.com/careers) (shared): ashby:clickhouse | 208 | 0 | Passed |
