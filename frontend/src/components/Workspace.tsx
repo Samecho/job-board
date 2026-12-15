@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, X, ChevronLeft, ChevronRight, Building2 } from "lucide-react";
-import type { Company } from "../types";
+import type { Application, Company } from "../types";
 import { matches } from "../lib/tracker";
 import { Dialog } from "./Dialog";
 import { Logo } from "./Logo";
 
+export type DraftSeed = Pick<Application, "job_title" | "location" | "job_url" | "requisition_id">;
+
 export type OpenCompany = (
   company: Company,
-  options?: { initialId?: number; startNew?: boolean; showResumes?: boolean },
+  options?: { initialId?: number; startNew?: boolean; showResumes?: boolean; draft?: DraftSeed },
 ) => void;
 
 export function SearchBox({

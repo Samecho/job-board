@@ -1,5 +1,6 @@
 import { executeConsoleCommand } from "../api/console";
 import { Dialog } from "./Dialog";
+import type { DraftSeed } from "./Workspace";
 import { dateKey, stageOf, webLink } from "../lib/tracker";
 import { getGenerationTasks, subscribeGeneration, runResumeGeneration } from "../lib/resumeGeneration";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -42,10 +43,12 @@ function CompanyResumeModal({
   onSaved,
   initialId,
   startNew,
+  draft,
   showResumes,
 }: {
   initialId?: number;
   startNew?: boolean;
+  draft?: DraftSeed;
   showResumes?: boolean;
   company: Company;
   features: FeatureStatus | null;
@@ -147,7 +150,9 @@ function CompanyResumeModal({
   }, [company.id, task]);
   useEffect(() => {
     setEditing(null);
-    setForm(applicationForm(selected ?? undefined));
+    // Discover only seeds the initial unsaved form. Never apply it to an existing role.
+    const seed = firstLoad.current && startNew && !selected ? draft : undefined;
+    setForm({ ...applicationForm(selected ?? undefined), ...seed });
   }, [selected, company.id]);
   useEffect(() => {
     setTargetIds([]);

@@ -4,7 +4,21 @@ InternRadar is a fully client-side GitHub Pages app for SWE/SDE internship track
 
 It keeps the curated company catalog, application tracking, notes, AI settings, resume profile, applications, resume versions, PDF and TeX files, and backups in each user's browser storage. The deployed app does not require a backend, Python, SQLite, `start.bat`, or `stop.bat`.
 
-There is no login, Jobs tab, Sources tab, crawler, match score, priority/pin system, add company flow, reset data flow, or backend deployment feature.
+Discover reads a separate daily public feed. The scanner runs in GitHub Actions, not in the user's browser. It never reads the private tracker.
+
+## Public internship scan
+
+- [Workflow](.github/workflows/scan.yml): one scan at 10:23 UTC per day on main, plus a 16:47 UTC freshness check that only reads the feed. Manual runs use workflow_dispatch. Scheduling is best effort.
+- [Registry](scanner/sources.json): keyed by the public catalog ID. B+, A, A+, S and S+ are always included, even when the company lacks an adapter. New companies default to checking their public careers page, which cannot certify a complete list. The minimum catalog size is 439.
+- A source must return a structurally valid list. For paged sources, verify unique IDs against the reported total. Empty lists need explicit corroboration from the employer, otherwise they count as gaps, as do partial, capped, blocked and unconfigured listings. Search filters and title matching produce candidates, not eligibility decisions.
+- [Public mirrors](scanner/mirrors.py) use the [Stapply dataset](https://data.stapply.ai/sources). Verify the manifest, provider, file size, SHA-256, row count, employer, destination and freshness (36 hours). The report identifies mirror timestamps, including when Microsoft falls back after a failed search. These are source checks, not a guarantee that every regional opening is present.
+- A registry entry with `via` checks the specified parent or successor board and only attributes internship titles matching `match`. Shared results link back to the same application URL, without duplicating the job. The report identifies these separately; titles without a team name can be missed. An entry with `review` is a gap even if the parent returned results.
+- A second attempt within the same run retries transient failures. The workflow publishes only snapshot.json and coverage.md to the separate job-data branch. It then fails visibly for more than ten gaps, a missing priority company, or no candidates. No push to main occurs from the scanner.
+- Hosted scans use one checked Workday Parquet file for clusters that throttle the runner. Only exact, configured tenant + site paths are eligible; stale or missing boards fall back to a direct check. The small Cadence internship board uses its own XML sitemap; a capped sitemap cannot pass. Terminal's board is checked against its visible total and filtered to internal roles.
+- [Discover](https://samecho.github.io/job-board/#discover) fetches the public snapshot only when opened. Requisitions, links and saved employers are matched locally. It never uploads local records, searches or filters. **Track** opens a prefilled, unsaved draft; **Draft** and **Applied** reopen a matching record. Only an explicit save changes the tracker.
+- Regions are inferred from the listing location. Role and term filters match title text and can omit jobs with unspecified dates or locations. First seen is the date a role was found, not the posting date. The initial snapshot is a baseline. A previously seen listing survives failed runs; removal takes two complete days of absence.
+
+Local checks (Python 3.12+, Node 22 and Chrome): install with `pip install -r scanner/requirements.txt` and `npm ci --prefix frontend`, then run `python -m unittest discover -s scanner`. JS-only directories use Playwright Core in a disposable Chrome context without a user profile. Run `python scanner/scan.py` for a fresh scan into ignored `.runtime/job-data`. Add `--workday-bulk` to replicate CI (up to 950 MB extra download). Exit 2 means a report exists but coverage failed. To simulate the next scan, pass `--previous .runtime/job-data/snapshot.json`. For isolated diagnostics only, `--audit .runtime/audit-DATE` caches per-source results without retry; `--report-from .runtime/audit-DATE` summarizes those results offline. Use a new directory each day; never publish diagnostic caches.
 
 ## Features
 

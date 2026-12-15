@@ -5,6 +5,7 @@ import {
   Plus,
   Database,
   Settings2,
+  Compass,
   SquareTerminal,
   BarChart3,
   FileText,
@@ -21,6 +22,7 @@ import { AnalyticsPage } from "./components/AnalyticsPage";
 import { ResumeModal } from "./components/ResumeModal";
 import { JsonConsole } from "./components/JsonConsole";
 import { Settings } from "./components/Settings";
+import { Discover } from "./components/Discover";
 import type {
   AiSettings,
   Analytics,
@@ -32,15 +34,20 @@ import type {
   ResumeProfile,
 } from "./types";
 
-type Page = "applications" | "overview" | "settings" | "analytics" | "resume" | "console";
+const nav = [
+  ["applications", BriefcaseBusiness, "Applications"],
+  ["discover", Compass, "Discover"],
+  ["overview", Building2, "Companies"],
+  ["analytics", BarChart3, "Analytics"],
+  ["resume", FileText, "Resume"],
+  ["console", SquareTerminal, "Console"],
+  ["settings", Settings2, "Settings"],
+] as const;
+type Page = (typeof nav)[number][0];
+const currentPage = (): Page => nav.find(([key]) => key === location.hash.slice(1))?.[0] ?? "applications";
 
 export default function App() {
-  const [page, setPage] = useState<Page>(() => {
-    const saved = location.hash.slice(1);
-    return ["applications", "overview", "analytics", "console", "resume", "settings"].includes(saved)
-      ? (saved as Page)
-      : "applications";
-  });
+  const [page, setPage] = useState<Page>(currentPage);
   const [roleFilter, setRoleFilter] = useState(allRoles);
   const [picker, setPicker] = useState(false);
   const [options, setOptions] = useState<Parameters<OpenCompany>[1]>({});
@@ -55,12 +62,7 @@ export default function App() {
   };
   useEffect(() => {
     const change = () => {
-      const page = location.hash.slice(1);
-      setPage(
-        ["applications", "overview", "analytics", "console", "resume", "settings"].includes(page)
-          ? (page as Page)
-          : "applications",
-      );
+      setPage(currentPage());
       window.scrollTo({ top: 0 });
     };
     window.addEventListener("hashchange", change);
@@ -129,14 +131,6 @@ export default function App() {
       </div>
     );
 
-  const nav = [
-    ["applications", BriefcaseBusiness, "Applications"],
-    ["overview", Building2, "Companies"],
-    ["analytics", BarChart3, "Analytics"],
-    ["resume", FileText, "Resume"],
-    ["console", SquareTerminal, "Console"],
-    ["settings", Settings2, "Settings"],
-  ] as const;
   const caption =
     page === "applications"
       ? analytics.total_applications +
@@ -145,7 +139,7 @@ export default function App() {
         (applications.length - analytics.total_applications === 1 ? " draft" : " drafts")
       : page === "overview"
         ? companies.filter((c) => c.is_favourite).length + " saved · " + analytics.applied_count + " applied"
-        : "";
+        : page === "discover" ? "Daily internships · B+ and above" : "";
   return (
     <div className="desk">
       <aside className="rail">
@@ -157,7 +151,8 @@ export default function App() {
         </div>
         <nav aria-label="Workspace">
           {nav.map(([id, Icon, label]) => (
-            <button key={id} aria-current={page === id ? "page" : undefined} onClick={() => navigate(id)}>
+            <button key={id} aria-label={label} title={label} className={id === "console" ? "nav-tools" : undefined}
+              aria-current={page === id ? "page" : undefined} onClick={() => navigate(id)}>
               <Icon size={18} />
               <span>{label}</span>
             </button>
@@ -252,6 +247,7 @@ export default function App() {
             }}
           />
         )}
+        {page === "discover" && <Discover applications={applications} companies={companies} open={open} />}
         {page === "console" && <JsonConsole onSaved={load} />}
         {page === "resume" && (
           <ResumeStudio
