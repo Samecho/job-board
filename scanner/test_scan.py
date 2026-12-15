@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from boards import Incomplete, Job, paged, shopify, amazon, jibe, workday, workable, greenhouse, walmart_detail
-from boards import workday_campus_map, site
+from boards import workday_campus_map, site, confirm_openevidence_empty
 from careers import nasa
 from scan import ROOT, STUDENT, catalog, scan_board, retry_failures, bulk_workday
 from mirrors import verify, fresh, SOURCES, workday_rows
@@ -21,6 +21,20 @@ ROW = {'id': '8170944', 'title': 'Software Engineer Intern', 'location': 'Toront
 
 
 class ScannerTests(unittest.TestCase):
+    def test_ashby_empty_requires_fresh_independent_evidence(self):
+        now = datetime.now(timezone.utc)
+        date = now.strftime('%b %d, %Y')
+        page = ("OpenEvidence has no open roles on its career site right now. "
+                "Read from OpenEvidence's own career site · last checked " + date)
+        with patch('mirrors.empty_ashby_tenant', return_value=now.isoformat()):
+            self.assertTrue(confirm_openevidence_empty(lambda *a, **k: page))
+            for bad in [page.replace(date, 'Jan 01, 2001'), page.replace('no open roles', 'new roles')]:
+                with self.assertRaises(ValueError):
+                    confirm_openevidence_empty(lambda *a, **k: bad)
+        with patch('scan.read_board', return_value=[]), patch('scan.confirm_openevidence_empty',
+                                                             side_effect=ValueError('tenant not checked')):
+            self.assertFalse(scan_board('ashby:openevidence')['confirmedEmpty'])
+
     def test_pathways_checks_each_announcement_and_confirms_closed_intake(self):
         base = 'https://www.nasa.gov/careers/pathways/'
         job = 'https://www.usajobs.gov/job/123'
@@ -154,6 +168,9 @@ class ScannerTests(unittest.TestCase):
         self.assertNotIn('application_email', json.dumps(first))
         self.assertEqual(first['stats']['complete'], 1)
         results['gh:ca'] = failed
+        rerun = build(COMPANY, SOURCE, results, first, DAY)
+        self.assertEqual(rerun['stats']['current'], 0)
+        self.assertTrue(rerun['jobs'][0]['retained'])
         missing = build(COMPANY, SOURCE, results, first, '2026-12-16')
         self.assertEqual(missing['stats']['missing'], 1)
         self.assertEqual(missing['jobs'][0]['lastSeen'], DAY)

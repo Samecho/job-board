@@ -71,7 +71,7 @@ def verify(path, meta):
 
 
 def download(ats, path, meta):
-    url = BASE + ats + '/jobs.parquet'
+    url = BASE + ('tenant_status.parquet' if ats == 'tenant_status' else ats + '/jobs.parquet')
     cap = 950_000_000 if ats == 'workday' else 160_000_000
     if meta['parquet'] != url or not 0 < meta['parquet_size_bytes'] <= cap:
         raise ValueError('unexpected file or size')
@@ -89,14 +89,35 @@ def files(ats):
     # One validated local file per provider for the lifetime of this scan.
     with _manifest_lock:
         data = manifest()
-    if ats in data['stale_sources']:
+    if ('ashby' if ats == 'tenant_status' else ats) in data['stale_sources']:
         raise ValueError('provider marked stale')
-    info = data['by_ats'][ats]
+    info = data['tenant_status'] if ats == 'tenant_status' else data['by_ats'][ats]
     temp = tempfile.TemporaryDirectory()
     path = Path(temp.name) / 'jobs.parquet'
     download(ats, path, info)
     verify(path, info)
     return temp, str(path), info['rows']
+
+
+def empty_ashby_tenant(slug, company):
+    """An empty API response is not evidence by itself. Require an exact, recent tenant check."""
+    import duckdb
+    _, path, expected = files('tenant_status')
+    with duckdb.connect(config={'threads': 2, 'memory_limit': '300MB',
+                                'autoinstall_known_extensions': False,
+                                'autoload_known_extensions': False}) as db:
+        if db.execute('select count(*) from read_parquet(?)', [path]).fetchone()[0] != expected:
+            raise ValueError('tenant row count mismatch')
+        rows = db.execute("""select status, jobs, error, checked_at from read_parquet(?)
+                           where ats='ashby' and slug=? and name=? and url=?""",
+                           [path, slug, company, 'https://jobs.ashbyhq.com/' + slug]).fetchall()
+    if len(rows) != 1 or rows[0][0] != 'empty' or rows[0][1] != 0 or rows[0][2]:
+        raise ValueError('unconfirmed Ashby tenant')
+    checked = rows[0][3]
+    if isinstance(checked, datetime):
+        checked = checked.isoformat()
+    fresh(checked)
+    return checked
 
 
 def read(key):

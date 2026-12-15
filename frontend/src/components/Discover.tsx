@@ -67,7 +67,8 @@ function Results({ data, applications, companies, open }: Props & { data: Snapsh
       const text = normalizeSearch([job.title, job.location, job.id, employer.via, ...ids.map(id => byId.get(id)?.name)].join(" "));
       return [{ job, employer, company, saved, text, app, regions: listingRegions(job.location),
         ranks: ids.map(id => byId.get(id)?.tier) }];
-    }).sort((a, b) => b.job.lastSeen.localeCompare(a.job.lastSeen) || b.job.firstSeen.localeCompare(a.job.firstSeen)
+    }).sort((a, b) => Number(!!a.job.retained) - Number(!!b.job.retained) ||
+      b.job.lastSeen.localeCompare(a.job.lastSeen) || b.job.firstSeen.localeCompare(a.job.firstSeen)
       || tiers.indexOf(a.employer.tier) - tiers.indexOf(b.employer.tier) || a.employer.name.localeCompare(b.employer.name)
       || a.job.title.localeCompare(b.job.title));
   }, [data, applications, companies]);
@@ -75,7 +76,8 @@ function Results({ data, applications, companies, open }: Props & { data: Snapsh
   const { query, region, field, tier, term, recent, saved, hideApplied } = filters;
   const words = normalizeSearch(query).trim().split(/\s+/);
   const matches = rows.filter(r =>
-    (!hideApplied || !r.app || r.app.is_draft) && (!saved || r.saved) && (!recent || r.job.firstSeen === day) &&
+    (!hideApplied || !r.app || r.app.is_draft) && (!saved || r.saved) &&
+    (!recent || (!r.job.retained && r.job.firstSeen === day)) &&
     (!tier || r.ranks.includes(tier)) && (!region || r.regions[region as keyof typeof r.regions]) &&
     (!field || fields[field as keyof typeof fields].test(r.job.title)) &&
     matchesTerm(r.job.title, term) && words.every(w => r.text.includes(w)));
@@ -106,7 +108,7 @@ function Results({ data, applications, companies, open }: Props & { data: Snapsh
       <span>Role &amp; company</span><span>Location</span><span title="Date found by the scanner, not the posting date">First seen</span><span>Tracker</span>
     </div>
     {matches.slice(0, limit).map(({ job, employer, company, app }) => {
-      const previous = job.lastSeen !== day;
+      const previous = job.retained || job.lastSeen !== day;
       const date = previous ? job.lastSeen : job.firstSeen;
       const action = app ? app.is_draft ? "Draft" : "Applied" : "Track";
       return <div className="scan-row" key={[job.companyId, job.id, job.url].join(":")}>

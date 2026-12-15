@@ -10,8 +10,8 @@ import sys
 import time
 from email.utils import parsedate_to_datetime
 
-from boards import read_board, career_page, EMPTY_CAMPUS
-from common import Incomplete, error_text
+from boards import read_board, career_page, EMPTY_CAMPUS, confirm_openevidence_empty
+from common import Client, Incomplete, error_text
 import mirrors
 from snapshot import publish, MIN_COMPANIES
 
@@ -56,6 +56,8 @@ def scan_board(board, url=None):
             jobs, mirror_time = mirrors.read(board.split(':')[1])
         else:
             jobs = career_page(url, STUDENT) if url else read_board(board)
+        if board == 'ashby:openevidence' and not jobs:
+            mirror_time = confirm_openevidence_empty(Client())
         error = None
     except Incomplete as exc:
         jobs, error = exc.rows, error_text(exc)
@@ -66,6 +68,7 @@ def scan_board(board, url=None):
     return {'source': board, 'count': len(jobs), 'error': error,
             'mirrorAsOf': mirror_time, 'retryAt': retry_at,
             'confirmedEmpty': (board.startswith('cds:') or board in ('lever:spotify', 'nasa:pathways')
+                              or (board == 'ashby:openevidence' and bool(mirror_time))
                                or board.removeprefix('gh:') in EMPTY_CAMPUS)
                               and not error and not jobs,
             'jobs': [asdict(job) for job in jobs if STUDENT.search(job.title) or

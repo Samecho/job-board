@@ -2,6 +2,7 @@
 import json
 import re
 import threading
+from datetime import datetime, timezone
 from urllib.parse import unquote, urljoin, urlsplit
 from xml.etree import ElementTree
 
@@ -40,9 +41,25 @@ def ashby(get, key):
     if key == 'superhuman':
         key = 'superhuman%20platform%20inc'
     data = get(f'https://api.ashbyhq.com/posting-api/job-board/{key}')
+    if key == 'openevidence' and not any(j.get('isListed', True) for j in data['jobs']):
+        if data['jobs'] != [] or data.get('apiVersion') != '1':
+            raise ValueError('unconfirmed OpenEvidence response')
     return unique([Job(j['id'], j['title'], ' / '.join(dict.fromkeys(
         [j.get('location') or ''] + [s['location'] for s in j.get('secondaryLocations') or []])),
         j['jobUrl']) for j in data['jobs'] if j.get('isListed', True)])
+
+
+def confirm_openevidence_empty(get):
+    import mirrors
+    checked = mirrors.empty_ashby_tenant('openevidence', 'OpenEvidence')
+    doc = BeautifulSoup(get('https://freshroles.io/companies/openevidence', html=True), 'html.parser')
+    text = doc.get_text(' ', strip=True)
+    match = re.search(r"OpenEvidence's own career site\s+·\s+last checked ([A-Z][a-z]{2} \d{1,2}, \d{4})", text)
+    if 'OpenEvidence has no open roles on its career site right now.' not in text or not match:
+        raise ValueError('no independent confirmation for OpenEvidence')
+    day = datetime.strptime(match[1], '%b %d, %Y').replace(tzinfo=timezone.utc)
+    mirrors.fresh(day.isoformat())
+    return min(checked, day.isoformat())
 
 
 def lever(get, key, eu=False):

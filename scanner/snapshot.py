@@ -77,11 +77,13 @@ def build(companies, sources, results, previous, now):
                          'priority': int(cid) in PRIORITY})
     verified = {c['id'] for c in coverage if not c['issues']}
     missing = len(companies) - len(verified)
+    observed = len(current)
     # Absence only counts once per fully fetched day. Never close a role on network failure.
     for key, job in old.items():
         if key in current or job['companyId'] not in companies:
             continue
         job = job.copy()
+        job['retained'] = True
         if job['companyId'] in verified and today != previous['generatedAt'][:10]:
             job['absences'] += 1
         if job['absences'] < 2:
@@ -92,7 +94,7 @@ def build(companies, sources, results, previous, now):
              'mirrored': sum(bool(c['mirrors']) and not c['via'] and not c['issues'] for c in coverage),
              'unconfigured': sum(not sources.get(k, {}).get('boards') for k in companies),
              'partial': sum(bool(c['issues']) and c['count'] > 0 for c in coverage),
-             'current': sum(j['lastSeen'] == today for j in jobs),
+             'current': observed,
              'priorityMissing': [c['name'] for c in coverage if c['issues'] and c['priority']],
              'limit': MAX_MISSING}
     return dict(version=1, generatedAt=now, stats=stats, companies=coverage, jobs=jobs)
@@ -121,6 +123,8 @@ def report(data):
             boards = f"[{c['via']}]({c['evidence']}) (shared): " + boards
         elif 'nasa:pathways' in c['boards']:
             boards = f"[Pathways employment]({c['evidence']}) via USAJOBS; excludes OSTEM projects"
+        elif 'ashby:openevidence' in c['mirrors']:
+            boards += ' (empty status corroborated by Stapply and [FreshRoles](https://freshroles.io/companies/openevidence))'
         for name, timestamp in c['mirrors'].items():
             status += f' via {name} ({timestamp})'
         if c['fallback']:

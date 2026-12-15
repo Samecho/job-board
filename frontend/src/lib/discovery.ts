@@ -20,6 +20,7 @@ export type Listing = {
   location: string;
   firstSeen: string;
   lastSeen: string;
+  retained?: boolean;
   alsoFor?: string[];
 };
 

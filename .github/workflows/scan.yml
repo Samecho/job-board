@@ -1,8 +1,8 @@
 name: Daily internship scan
 on:
   schedule:
-    - cron: '23 10 * * *'
-    - cron: '47 16 * * *'
+    - cron: '23 16 * * *'
+    - cron: '47 21 * * *'
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   scan:
-    if: github.ref == 'refs/heads/main' && github.event.schedule != '47 16 * * *'
+    if: github.ref == 'refs/heads/main' && github.event.schedule != '47 21 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -101,7 +101,7 @@ jobs:
           echo "::error::Coverage target missed. See the scan summary for unverified companies."
           exit 1
   watchdog:
-    if: github.event.schedule == '47 16 * * *'
+    if: github.event.schedule == '47 21 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
