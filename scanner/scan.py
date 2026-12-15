@@ -108,9 +108,29 @@ def retry_failures(results, workers):
             results['eightfold:microsoft'] = backup
 
 
+def bulk_workday(boards):
+    # Hosted runners regularly receive HTTP 429 on these shared Workday clusters.
+    requested = [b for b in boards if re.match(r'wd:[\w-]+\.wd(?:1|3|5|115)/', b)]
+    if not requested:
+        return {}
+    try:
+        batches = mirrors.workday_batch(requested)
+    except Exception as exc:
+        print('Workday bulk feed unavailable, checking boards directly:', error_text(exc))
+        return {}
+    results = {}
+    for board, (jobs, timestamp) in batches.items():
+        candidates = [asdict(job) for job in jobs if STUDENT.search(job.title)]
+        results[board] = {'source': 'mirror:' + board, 'count': len(jobs), 'error': None,
+                          'mirrorAsOf': timestamp, 'jobs': candidates}
+        print(board, len(jobs), len(candidates), 'via public snapshot', timestamp, flush=True)
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--workers', type=int, default=12)
+    parser.add_argument('--workday-bulk', action='store_true', help='use verified public Workday data on rate-limited clusters')
     parser.add_argument('--audit', type=Path, help='isolated per-board diagnostics only')
     parser.add_argument('--report-from', type=Path, help='local diagnostic results, never used in CI')
     parser.add_argument('--output', type=Path, default=Path('.runtime/job-data'))
@@ -136,7 +156,8 @@ def main():
     if args.audit:
         args.audit.mkdir(exist_ok=True, parents=True)
         boards = [b for b in boards if not (args.audit / (b.replace(':', '_').replace('/', '_') + '.json')).exists()]
-    results = collect(boards, args.workers, args.audit, pages)
+    results = bulk_workday(boards) if args.workday_bulk and not args.audit else {}
+    results.update(collect([b for b in boards if b not in results], args.workers, args.audit, pages))
     print(Counter(v['error'] for v in results.values()))
     if args.audit:
         return 0

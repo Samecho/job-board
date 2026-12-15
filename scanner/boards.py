@@ -2,7 +2,8 @@
 import json
 import re
 import threading
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
+from xml.etree import ElementTree
 
 from bs4 import BeautifulSoup
 from common import Client, Incomplete, Job, paged, unique
@@ -71,6 +72,30 @@ def walmart_detail(get, listing):
     card = doc.select_one(f'[data-testid="JobRoleTitleCard-{uid}"]')
     parts = list(card.stripped_strings) if card else []
     return Job(uid, title.get_text(strip=True), parts[1] if len(parts) > 2 else '', url)
+
+
+def workday_campus_map(get, key):
+    # Only for small campus-specific sites. General Workday maps silently cap at 100.
+    if key != 'cadence.wd1/University_Talent_Intern':
+        raise ValueError('unsupported campus map')
+    base = 'https://cadence.wd1.myworkdayjobs.com/University_Talent_Intern/'
+    text = get(base + 'siteMap.xml', html=True)
+    if '<!DOCTYPE' in text or '<!ENTITY' in text:
+        raise ValueError('unexpected sitemap declaration')
+    root = ElementTree.fromstring(text)
+    ns = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
+    if root.tag != ns + 'urlset' or not 0 < len(root) < 100:
+        raise ValueError('empty or capped campus sitemap')
+    jobs = []
+    for row in root:
+        url = row.findtext(ns + 'loc', '')
+        if not url.startswith(base + 'job/'):
+            raise ValueError('unexpected campus domain')
+        location, role = url[len(base + 'job/'):].split('/')
+        title, uid = role.rsplit('_', 1)
+        jobs.append(Job(uid, unquote(title).replace('-', ' ').strip(),
+                        unquote(location).replace('-', ' '), url))
+    return unique(jobs, len(root))
 
 
 def workday(get, key):
@@ -267,7 +292,7 @@ def oracle(get, key):
 
 def successfactors(get, key):
     host = {'bankofcanada': 'careers.bankofcanada.ca', 'celestica': 'careers.celestica.com',
-            'nrc': 'recruitment-recrutement.nrc-cnrc.gc.ca'}[key]
+            'nrc': 'recruitment-recrutement.nrc-cnrc.gc.ca', 'tsmc': 'ro.careers.tsmc.com'}[key]
     url = 'https://' + host + '/search/?q=intern'
     def page(offset, size):
         doc = BeautifulSoup(get(url + (f'&startrow={offset}' if offset else ''), html=True), 'html.parser')
@@ -293,6 +318,7 @@ def site(get, key):
         'whatnot': 'https://www.whatnot.com/careers/discover',
         'deshaw': 'https://www.deshaw.com/careers',
         'supercell': 'https://supercell.com/en/careers/',
+        'terminal': 'https://www.terminal.io/openings',
     }[key]
     def page(offset, size):
         suffix = {'ea': f'/?jobRecordsPerPage=20&jobOffset={offset}',
@@ -337,6 +363,24 @@ def site(get, key):
     if key in ('netapp', 'ea', 'sap', 'arm'):
         return paged(page, {'sap': 50, 'arm': 15}.get(key, 20))
     doc = BeautifulSoup(get(url, html=True), 'html.parser')
+    if key == 'terminal':
+        # This board also hosts partner jobs. Attribute only Terminal's own positions.
+        props = json.loads(doc.select_one('#__NEXT_DATA__').string)['props']['pageProps']
+        total = int(re.search(r'Showing All Jobs\s+(\d+) results?', doc.get_text(' ', strip=True), re.I)[1])
+        entries = props['marketingJobs']['allJobs']
+        ids = {r['id'] for r in props['allJobsData']['job']}
+        if len(ids) != total or len(entries) != total or {e['id'] for e in entries} != ids:
+            raise ValueError('Terminal directory count mismatch')
+        jobs = []
+        for entry in entries:
+            if entry['title'] != 'Terminal - Internal Roles':
+                continue
+            uid = str(entry['id'])
+            link = doc.select_one(f'a[href^="/engineers/job-openings/"][href*="/terminal-internal-roles/{uid}/"]')
+            if not link:
+                raise ValueError('Terminal internal job link missing')
+            jobs.append(Job(uid, entry['subtitle'].strip(), '', urljoin(url, link['href'])))
+        return unique(jobs)
     if key == 'dwave':
         state = json.loads(doc.select_one('#__NEXT_DATA__').string)['props']['pageProps']['dehydratedState']
         data = state['queries'][0]['state']['data']
@@ -367,7 +411,7 @@ def site(get, key):
 
 ADAPTERS = {**CAREERS, 'ashby': ashby, 'gh': greenhouse, 'lever': lever,
             'amazon': amazon, 'jibe': jibe, 'eightfold': eightfold, 'shopify': shopify,
-            'site': site, 'sf': successfactors,
+            'site': site, 'sf': successfactors, 'campusmap': workday_campus_map,
             'atlassian': atlassian, 'campus': campus, 'oracle': oracle,
             'lever-eu': lambda g, k: lever(g, k, True), 'wd': workday,
             'smart': smart, 'workable': workable, 'program': spacexsi}

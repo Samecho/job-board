@@ -3,6 +3,7 @@ from datetime import datetime, timezone, timedelta
 from functools import lru_cache
 import hashlib
 from pathlib import Path
+from urllib.parse import urlsplit
 import tempfile
 from threading import Lock
 
@@ -63,14 +64,16 @@ def manifest():
 
 
 def verify(path, meta):
-    if (path.stat().st_size != meta['parquet_size_bytes']
-            or hashlib.sha256(path.read_bytes()).hexdigest() != meta['parquet_sha256']):
+    with path.open('rb') as file:
+        checksum = hashlib.file_digest(file, 'sha256').hexdigest()
+    if path.stat().st_size != meta['parquet_size_bytes'] or checksum != meta['parquet_sha256']:
         raise ValueError('mirror size or checksum mismatch')
 
 
 def download(ats, path, meta):
     url = BASE + ats + '/jobs.parquet'
-    if meta['parquet'] != url or not 0 < meta['parquet_size_bytes'] <= 160_000_000:
+    cap = 950_000_000 if ats == 'workday' else 160_000_000
+    if meta['parquet'] != url or not 0 < meta['parquet_size_bytes'] <= cap:
         raise ValueError('unexpected file or size')
     with requests.get(url, stream=True, timeout=(8, 60), allow_redirects=False) as response:
         response.raise_for_status()
@@ -128,3 +131,65 @@ def read(key):
     for timestamp in timestamps:
         fresh(timestamp)
     return unique(jobs), min(timestamps)
+
+
+def workday_rows(board, rows):
+    """Workday tenant and site together identify the employer, not the display name."""
+    host, site = board.removeprefix('wd:').split('/')
+    domain = host + '.myworkdayjobs.com'
+    jobs = {}
+    times = set()
+    for title, location, url, timestamp, stale in rows:
+        p = urlsplit(url)
+        path = p.path.removeprefix('/en-US/')
+        parts = path.lstrip('/').split('/', 1)
+        if (p.scheme != 'https' or p.netloc != domain or p.query or p.fragment or len(parts) != 2
+                or parts[0].lower() != site.lower() or not parts[1].startswith('job/')
+                or '_' not in parts[1] or '..' in parts[1].split('/')):
+            raise ValueError('Workday tenant or site mismatch')
+        if stale or not timestamp:
+            raise ValueError('stale Workday row')
+        times.add(timestamp)
+        # Several locations may link to the same requisition. Keep the newest canonical link.
+        uid = parts[1].rsplit('_', 1)[-1]
+        job = Job(uid, title, location or '', f'https://{domain}/en-US/{site}/{parts[1]}')
+        if uid not in jobs or timestamp > jobs[uid][0]:
+            jobs[uid] = (timestamp, job)
+    if not jobs:
+        raise ValueError('no matching Workday site')
+    fresh(min(times))
+    fresh(max(times))
+    return [j for _, j in jobs.values()], min(times)
+
+
+def workday_batch(boards):
+    """One verified download and one column scan, instead of thousands of paged requests."""
+    import duckdb
+    hosts = {}
+    for board in boards:
+        tenant, site = board[3:].split('/')
+        hosts[(tenant + '.myworkdayjobs.com', site.lower())] = board
+    _, path, expected = files('workday')
+    groups = {}
+    with duckdb.connect(config={'threads': 2, 'memory_limit': '500MB',
+                                'autoinstall_known_extensions': False,
+                                'autoload_known_extensions': False}) as db:
+        if db.execute('select count(*) from read_parquet(?)', [path]).fetchone()[0] != expected:
+            raise ValueError('Workday row count mismatch')
+        entries = db.execute("""select title, location, url, fetched_at, is_stale from read_parquet(?)
+                         where ats_type = 'workday' and split_part(url, '/', 3) in (select unnest(?))""",
+                         [path, sorted({h for h, _ in hosts})])
+        while chunk := entries.fetchmany(4096):
+            for row in chunk:
+                p = urlsplit(row[2])
+                site = p.path.removeprefix('/en-US/').lstrip('/').split('/')[0]
+                board = hosts.get((p.netloc, site.lower()))
+                if board:
+                    groups.setdefault(board, []).append(row)
+    batches = {}
+    for board, rows in groups.items():
+        try:
+            batches[board] = workday_rows(board, rows)
+        except (TypeError, ValueError) as exc:
+            print(board, 'invalid public mirror:', str(exc)[:80])
+    return batches

@@ -7,8 +7,9 @@ import unittest
 from unittest.mock import patch
 
 from boards import Incomplete, Job, paged, shopify, amazon, jibe, workday, workable, greenhouse, walmart_detail
-from scan import ROOT, STUDENT, catalog, scan_board, retry_failures
-from mirrors import verify, fresh, SOURCES
+from boards import workday_campus_map, site
+from scan import ROOT, STUDENT, catalog, scan_board, retry_failures, bulk_workday
+from mirrors import verify, fresh, SOURCES, workday_rows
 from snapshot import build, check
 
 DAY = '2026-12-15'
@@ -19,6 +20,49 @@ ROW = {'id': '8170944', 'title': 'Software Engineer Intern', 'location': 'Toront
 
 
 class ScannerTests(unittest.TestCase):
+    def test_workday_mirror_requires_exact_site_and_freshness(self):
+        board = 'wd:example.wd5/External'
+        now = datetime.now(timezone.utc).isoformat()
+        old = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+        url = 'https://example.wd5.myworkdayjobs.com/external/job/CA/Intern_REQ1'
+        good = ('SWE Intern', 'CA', url, now, False)
+        rows, stamp = workday_rows(board, [good, good])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].id, 'REQ1')
+        self.assertIn('/en-US/External/', rows[0].url)
+        for bad in [url.replace('example', 'other'), url.replace('external', 'external2')]:
+            with self.assertRaises(ValueError):
+                workday_rows(board, [good, ('Intern', '', bad, now, False)])
+        for invalid in [[], [(*good[:3], now, True)], [good, (*good[:3], old, False)]]:
+            with self.assertRaises(ValueError):
+                workday_rows(board, invalid)
+        with patch('mirrors.workday_batch', return_value={board: (rows, stamp)}):
+            used = bulk_workday([board, 'wd:second.wd5/Another', 'wd:unaffected.wd12/Direct'])
+        self.assertEqual(list(used), [board])
+        self.assertEqual(used[board]['jobs'][0]['id'], 'REQ1')
+        self.assertEqual(used[board]['mirrorAsOf'], now)
+
+    def test_small_campus_sitemap_rejects_truncation(self):
+        key = 'cadence.wd1/University_Talent_Intern'
+        item = '<url><loc>https://cadence.wd1.myworkdayjobs.com/University_Talent_Intern/job/CA/Intern_A</loc></url>'
+        def read(n):
+            xml = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + item * n + '</urlset>'
+            return workday_campus_map(lambda *a, **kw: xml, key)
+        self.assertEqual(read(1)[0].id, 'A')
+        for n in [0, 100]:
+            with self.assertRaises(ValueError):
+                read(n)
+
+    def test_terminal_keeps_internal_roles_only(self):
+        props = {'allJobsData': {'job': [{'id': 2}, {'id': 3}]}, 'marketingJobs': {'allJobs': [
+            {'id': 2, 'title': 'Partner'}, {'id': 3, 'title': 'Terminal - Internal Roles', 'subtitle': 'SWE Intern'}]}}
+        html = ('Showing All Jobs 2 results<script id="__NEXT_DATA__">' +
+                json.dumps({'props': {'pageProps': props}}) + '</script>' +
+                '<a href="/engineers/job-openings/fsd/terminal-internal-roles/3/swe"></a>')
+        self.assertEqual(site(lambda *a, **kw: html, 'terminal')[0].id, '3')
+        with self.assertRaises(ValueError):
+            site(lambda *a, **kw: html.replace('2 results', '3 results'), 'terminal')
+
     def test_catalog(self):
         companies = catalog()
         sources = json.loads((ROOT / 'sources.json').read_text(encoding='utf-8'))

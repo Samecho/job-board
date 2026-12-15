@@ -48,7 +48,7 @@ jobs:
           previous=()
           if [[ -f previous.json ]]; then previous=(--previous previous.json); fi
           rc=0
-          python scanner/scan.py --output public-feed "${previous[@]}" || rc=$?
+          python scanner/scan.py --workday-bulk --output public-feed "${previous[@]}" || rc=$?
           if [[ "$rc" != 0 && "$rc" != 2 ]]; then exit "$rc"; fi
           test -s public-feed/snapshot.json
           test -s public-feed/coverage.md
