@@ -1,0 +1,148 @@
+"""One daily snapshot. Public vacancy metadata only, no application data."""
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict
+from pathlib import Path
+import json
+import re
+import sys
+import time
+from email.utils import parsedate_to_datetime
+
+from boards import read_board, career_page, EMPTY_CAMPUS
+from common import Incomplete, error_text
+import mirrors
+from snapshot import publish, MIN_COMPANIES
+
+ROOT = Path(__file__).resolve().parent
+TIERS = ('S+', 'S', 'A+', 'A', 'B+')
+STUDENT = re.compile(
+    r'\b(?:intern(?:s|ships?)?|co[- ]?op(?:s|erative education)?|working student|student'
+    r'|summer (?:analyst|associate)|placement student|stagiaire|praktik\w*|werkstudent\w*)\b'
+    r'|^stage\s*[-:–]|^stage (?:en|de|ingénieur)\b'
+    r'|实习|實習|インターン|인턴', re.I)
+
+
+def catalog():
+    src = (ROOT.parent / 'frontend/src/data/catalog.ts').read_text(encoding='utf-8')
+    data = json.loads(src[src.index('= [') + 2:src.rindex(']') + 1])
+    selected = {str(c['id']): c for c in data if c['tier'] in TIERS}
+    if not selected or len(selected) != sum(c['tier'] in TIERS for c in data):
+        raise ValueError('invalid catalog')
+    return selected
+
+
+def retry_after(exc):
+    while exc:
+        response = getattr(exc, 'response', None)
+        if response is not None and response.status_code == 429:
+            value = response.headers.get('Retry-After', '')
+            if value.isdigit():
+                return time.time() + int(value)
+            try:
+                return parsedate_to_datetime(value).timestamp()
+            except (ValueError, TypeError, OverflowError):
+                break
+        exc = exc.__cause__
+    return 0
+
+
+def scan_board(board, url=None):
+    mirror_time = None
+    retry_at = 0
+    try:
+        if board.startswith('mirror:'):
+            jobs, mirror_time = mirrors.read(board.split(':')[1])
+        else:
+            jobs = career_page(url, STUDENT) if url else read_board(board)
+        error = None
+    except Incomplete as exc:
+        jobs, error = exc.rows, error_text(exc)
+        retry_at = retry_after(exc)
+    except Exception as exc:
+        jobs, error = [], error_text(exc)
+        retry_at = retry_after(exc)
+    return {'source': board, 'count': len(jobs), 'error': error,
+            'mirrorAsOf': mirror_time, 'retryAt': retry_at,
+            'confirmedEmpty': (board.startswith('cds:') or board == 'lever:spotify'
+                               or board.removeprefix('gh:') in EMPTY_CAMPUS)
+                              and not error and not jobs,
+            'jobs': [asdict(job) for job in jobs if STUDENT.search(job.title) or
+                     board in ('amazon:intern', 'campus:google', 'campus:apple', 'site:deshaw',
+                               'site:netapp', 'render:alibaba', 'kuaishou:campus')]}
+
+
+def collect(boards, workers, cache=None, pages=None):
+    results = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(scan_board, b, (pages or {}).get(b)): b for b in boards}
+        for f in as_completed(futures):
+            result = f.result()
+            key = futures[f]
+            results[key] = result
+            print(key, result['count'], len(result['jobs']), result['error'] or 'OK', flush=True)
+            if cache:
+                dest = cache / (key.replace(':', '_').replace('/', '_') + '.json')
+                dest.write_text(json.dumps(result), encoding='utf-8')
+    return results
+
+
+def retry_failures(results, workers):
+    retry = [b for b, v in results.items() if (v['error'] or (not v['count'] and not v.get('confirmedEmpty')))
+             and not b.startswith('page:')
+             and v['error'] not in ('HTTP 403', 'HTTP 404', 'HTTP 422', 'no independent listing count')]
+    if retry:
+        time.sleep(90)
+        retry = [b for b in retry if results[b].get('retryAt', 0) <= time.time()]
+        for b, new in collect(retry, min(workers, 6)).items():
+            complete = not new['error'] and (new['count'] or new.get('confirmedEmpty'))
+            if complete or new['count'] >= results[b]['count']:
+                results[b] = new
+    ms = results.get('eightfold:microsoft')
+    if ms and (ms['error'] or not ms['count']):
+        backup = scan_board('mirror:microsoft')
+        if not backup['error']:
+            backup['fallbackFor'] = 'eightfold:microsoft'
+            backup['fallbackReason'] = ms['error'] or 'empty directory'
+            results['eightfold:microsoft'] = backup
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--workers', type=int, default=12)
+    parser.add_argument('--audit', type=Path, help='isolated per-board diagnostics only')
+    parser.add_argument('--report-from', type=Path, help='local diagnostic results, never used in CI')
+    parser.add_argument('--output', type=Path, default=Path('.runtime/job-data'))
+    parser.add_argument('--previous', type=Path)
+    args = parser.parse_args()
+    companies = catalog()
+    if len(companies) < MIN_COMPANIES:
+        raise ValueError('B+ catalog unexpectedly shrank; review coverage before publishing')
+    sources = json.loads((ROOT / 'sources.json').read_text(encoding='utf-8'))
+    for key, config in sources.items():
+        if key in companies and config['name'] != companies[key]['name']:
+            raise ValueError('source identity mismatch: ' + key)
+    boards = list(dict.fromkeys(b for k in companies for b in sources.get(k, {}).get('boards', [])))
+    if args.report_from:
+        results = {}
+        for file in args.report_from.glob('*.json'):
+            data = json.loads(file.read_text(encoding='utf-8'))
+            results[data.get('fallbackFor', data['source'])] = data
+        return publish(companies, sources, results, args.output, args.previous)
+    pages = {'page:' + k: c['career_url'] for k, c in companies.items()
+             if not sources.get(k, {}).get('boards')}
+    boards.extend(pages)
+    if args.audit:
+        args.audit.mkdir(exist_ok=True, parents=True)
+        boards = [b for b in boards if not (args.audit / (b.replace(':', '_').replace('/', '_') + '.json')).exists()]
+    results = collect(boards, args.workers, args.audit, pages)
+    print(Counter(v['error'] for v in results.values()))
+    if args.audit:
+        return 0
+    retry_failures(results, args.workers)
+    return publish(companies, sources, results, args.output, args.previous)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

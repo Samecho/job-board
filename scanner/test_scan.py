@@ -1,0 +1,186 @@
+import json
+import hashlib
+import tempfile
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+from boards import Incomplete, Job, paged, shopify, amazon, jibe, workday, workable, greenhouse, walmart_detail
+from scan import ROOT, STUDENT, catalog, scan_board, retry_failures
+from mirrors import verify, fresh, SOURCES
+from snapshot import build, check
+
+DAY = '2026-12-15'
+COMPANY = {'1': {'name': 'Example', 'career_url': 'https://example.org', 'tier': 'A'}}
+SOURCE = {'1': {'boards': ['gh:ca', 'gh:us']}}
+ROW = {'id': '8170944', 'title': 'Software Engineer Intern', 'location': 'Toronto',
+       'url': 'https://example.org/job/8170944', 'application_email': 'never import this'}
+
+
+class ScannerTests(unittest.TestCase):
+    def test_catalog(self):
+        companies = catalog()
+        sources = json.loads((ROOT / 'sources.json').read_text(encoding='utf-8'))
+        for cid, c in companies.items():
+            self.assertEqual(c['name'], sources[cid]['name'])
+            entry = sources[cid]
+            if entry.get('via'):
+                self.assertTrue(entry['evidence'].startswith('https://'))
+                self.assertTrue(entry['match'])
+            for board in entry['boards']:
+                if board.startswith('mirror:'):
+                    self.assertIn(board.split(':')[1], SOURCES)
+        self.assertGreaterEqual(len(companies), 439)
+        self.assertFalse(any(c['tier'] == 'B' for c in companies.values()))
+
+    def test_internship_titles(self):
+        for name in ['Summer 2027 Software Engineer Intern', 'Fall Co-op', 'Data Scientist Internship']:
+            self.assertRegex(name, STUDENT)
+        for name in ['International Growth', 'Internal Tools Engineer', 'Senior Stage Manager']:
+            self.assertNotRegex(name, STUDENT)
+
+    def test_duplicate_page_does_not_pass(self):
+        j = Job('1', 'Intern', 'Canada', 'https://example.org/job')
+        for page2 in [(2, [j]), (2, []), (3, [j])]:
+            with self.assertRaises(Incomplete) as ctx:
+                paged(lambda i, size: (2, [j]) if not i else page2, 1)
+            self.assertEqual(ctx.exception.rows, [j])
+
+    def test_validation(self):
+        with self.assertRaises(ValueError):
+            Job('1', 'Intern', '', 'javascript:alert(1)')
+        with self.assertRaises(Incomplete):
+            amazon(lambda *a, **k: {'hits': 10000, 'jobs': []}, 'intern')
+
+    def test_shopify_includes_hidden_roles(self):
+        roles = [{'id': '1', 'title': 'Intern', 'location': 'CA', 'href': '/careers/intern'}]
+        state = {'h': {'a': {'exportName': 'RoleBrowser', 'props': {'roles': roles}}}}
+        html = '<div>1 roles</div><script>' + json.dumps(state) + '</script>'
+        self.assertEqual(len(shopify(lambda *a, **k: html, 'all')), 1)
+        with self.assertRaises(Incomplete):
+            shopify(lambda *a, **k: html.replace('1 roles', '2 roles'), 'all')
+
+    def test_amd_uses_page_not_offset(self):
+        def get(url, params):
+            start = (params['page'] - 1) * 100
+            return {'totalCount': 102, 'jobs': [{'data': {'slug': str(i), 'title': 'Intern',
+                    'full_location': 'BC'}} for i in range(start, min(start + 100, 102))]}
+        self.assertEqual(len(jibe(get, 'amd')), 102)
+
+    def test_workday_cap(self):
+        def get(url, body):
+            if not body['appliedFacets']:
+                return {'total': 2000, 'facets': [{'facetParameter': 'workerSubType', 'values': [
+                    {'descriptor': 'Intern (Fixed Term)', 'id': 'student', 'count': 1}]}]}
+            self.assertEqual(body['appliedFacets'], {'workerSubType': ['student']})
+            return {'total': 1, 'jobPostings': [{'title': 'Intern', 'externalPath': '/job/role_123'}]}
+        self.assertEqual(workday(get, 'test.wd1/External')[0].id, '123')
+
+    def test_partial_and_stale(self):
+        ok = {'count': 40, 'error': None, 'jobs': [ROW]}
+        empty = {'count': 8, 'error': None, 'jobs': []}
+        failed = {'count': 0, 'error': 'HTTP 403', 'jobs': []}
+        results = {'gh:ca': ok, 'gh:us': empty}
+        first = build(COMPANY, SOURCE, results, {}, DAY)
+        self.assertNotIn('application_email', json.dumps(first))
+        self.assertEqual(first['stats']['complete'], 1)
+        results['gh:ca'] = failed
+        missing = build(COMPANY, SOURCE, results, first, '2026-12-16')
+        self.assertEqual(missing['stats']['missing'], 1)
+        self.assertEqual(missing['jobs'][0]['lastSeen'], DAY)
+        results['gh:ca'] = empty
+        once = build(COMPANY, SOURCE, results, missing, '2026-12-17')
+        again = build(COMPANY, SOURCE, results, once, '2026-12-17')
+        self.assertEqual(again['jobs'][0]['absences'], 1)
+        self.assertEqual(build(COMPANY, SOURCE, results, again, '2026-12-18')['jobs'], [])
+
+    def test_not_checked_never_passes(self):
+        for results in ({}, {'gh:ca': {'count': 0, 'error': None, 'jobs': []}}):
+            self.assertEqual(build(COMPANY, SOURCE, results, {}, DAY)['stats']['complete'], 0)
+        with patch('scan.read_board', side_effect=Incomplete('unavailable')):
+            self.assertTrue(scan_board('gh:ca')['error'])
+
+    def test_threshold(self):
+        stats = dict(companies=439, current=10, priorityMissing=[], missing=10)
+        data = dict(version=1, stats=stats, generatedAt=DAY)
+        self.assertTrue(check(data, DAY))
+        self.assertFalse(check(data, '2026-12-16'))
+        stats['missing'] = 11
+        self.assertFalse(check(data, DAY))
+        stats.update(missing=1, priorityMissing=['Microsoft'])
+        self.assertFalse(check(data, DAY))
+
+    def test_mirror_integrity(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'fixture'
+            path.write_bytes(b'abc')
+            meta = {'parquet_size_bytes': 3, 'parquet_sha256': hashlib.sha256(b'abc').hexdigest()}
+            verify(path, meta)
+            path.write_bytes(b'abd')
+            with self.assertRaises(ValueError):
+                verify(path, meta)
+        for hours in [-40, 1]:
+            with self.assertRaises(ValueError):
+                fresh((datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat())
+
+    def test_rate_limit_backup(self):
+        board = 'eightfold:microsoft'
+        results = {board: dict(count=0, jobs=[], error='HTTP 429', retryAt=float('inf'))}
+        with patch('scan.time.sleep'), patch('scan.collect', return_value={}) as retry, \
+                patch('scan.scan_board', return_value=dict(source='mirror:microsoft', count=8, jobs=[],
+                                                           mirrorAsOf=DAY, error=None)):
+            retry_failures(results, 2)
+        retry.assert_called_once_with([], 2)
+        self.assertEqual(results[board]['fallbackReason'], 'HTTP 429')
+        self.assertEqual(results[board]['fallbackFor'], board)
+        self.assertEqual(results[board]['mirrorAsOf'], DAY)
+
+    def test_shared_employer_no_duplicate_or_unrelated_roles(self):
+        companies = {**COMPANY, '2': dict(COMPANY['1'], name='Lab')}
+        sources = {'1': {'boards': ['a']}, '2': {'boards': ['a'], 'via': 'Example', 'match': 'Lab'}}
+        rows = [ROW, dict(ROW, title='Lab Intern', id='2', url='https://example.org/job/2')]
+        results = {'a': dict(count=2, error=None, jobs=rows)}
+        data = build(companies, sources, results, {}, DAY)
+        self.assertEqual(data['stats']['current'], 2)
+        self.assertEqual(data['stats']['shared'], 1)
+        self.assertEqual([j['id'] for j in data['jobs'] if '2' in j.get('alsoFor', [])], ['2'])
+        results['a']['error'] = 'partial'
+        self.assertEqual(build(companies, sources, results, {}, DAY)['stats']['missing'], 2)
+
+    def test_rbc_cross_portal_deduplication(self):
+        jobs = [dict(ROW, title='Borealis Developer Intern', id='R-123-2'),
+                dict(ROW, title='Borealis Developer Intern', id='R-123', url='https://example.org/other'), ROW]
+        data = build({'245': COMPANY['1']}, {'245': {'boards': ['phenom:borealis']}},
+                     {'phenom:borealis': dict(count=3, error=None, jobs=jobs)}, {}, DAY)
+        self.assertEqual([j['id'] for j in data['jobs']], ['R-123'])
+
+    def test_empty_campus_board_requires_corroboration(self):
+        def get(url, **kwargs):
+            if kwargs.get('html'):
+                return 'There are no current openings.'
+            return {'name': 'Klaviyo Campus', 'jobs': [], 'meta': {'total': 0}}
+        self.assertEqual(greenhouse(get, 'klaviyocampus'), [])
+        with self.assertRaises(ValueError):
+            greenhouse(get, 'wikimediainternship')
+
+    def test_successor_under_review_is_not_coverage(self):
+        src = {'1': dict(boards=['a'], via='Parent', match='Lab', review='not confirmed')}
+        data = build(COMPANY, src, {'a': dict(count=8, error=None, jobs=[ROW])}, {}, DAY)
+        self.assertEqual(data['stats']['missing'], 1)
+        self.assertEqual(data['stats']['current'], 0)
+
+    def test_walmart_detail_must_match_the_advertised_id(self):
+        def get(url, **kwargs):
+            return ('<h1 data-testid="JobDetailsRoleSection-jobtitle">Summer Intern</h1>'
+                    '<div data-testid="JobDetailsRoleSection-jobId">R-123</div>')
+        self.assertEqual(walmart_detail(get, {'bulletFields': ['R-123']}).id, 'R-123')
+        with self.assertRaises(ValueError):
+            walmart_detail(get, {'bulletFields': ['R-124']})
+
+    def test_workable_locations_are_merged_only_for_the_same_role(self):
+        row = dict(shortcode='a', title='Intern', city='Toronto', url='https://example.org/job')
+        get = lambda *args: {'jobs': [row, dict(row, city='Montreal')]}
+        self.assertEqual(workable(get, 'example')[0].location, 'Toronto / Montreal')
+        with self.assertRaises(Incomplete):
+            workable(lambda *args: {'jobs': [row, dict(row, title='Other')]}, 'example')

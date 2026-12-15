@@ -1,0 +1,114 @@
+name: Daily internship scan
+on:
+  schedule:
+    - cron: '23 10 * * *'
+    - cron: '47 16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: public-internship-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main' && github.event.schedule != '47 16 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scanner/requirements.txt
+      - run: pip install -r scanner/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
+      - run: python -m unittest discover -s scanner
+      - name: Load previous public snapshot or confirm first run
+        run: |
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          ref=$(git ls-remote --heads "$repo" refs/heads/job-data)
+          if [[ -n "$ref" ]]; then
+            git fetch --depth=1 "$repo" refs/heads/job-data
+            git show FETCH_HEAD:snapshot.json > previous.json
+            git rev-parse FETCH_HEAD > parent.txt
+          else
+            echo initial > parent.txt
+          fi
+      - name: Scan all eligible companies
+        id: collect
+        run: |
+          previous=()
+          if [[ -f previous.json ]]; then previous=(--previous previous.json); fi
+          rc=0
+          python scanner/scan.py --output public-feed "${previous[@]}" || rc=$?
+          if [[ "$rc" != 0 && "$rc" != 2 ]]; then exit "$rc"; fi
+          test -s public-feed/snapshot.json
+          test -s public-feed/coverage.md
+          cp parent.txt public-feed/
+          cat public-feed/coverage.md >> "$GITHUB_STEP_SUMMARY"
+          echo "coverage=$rc" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-feed
+          path: |
+            public-feed/snapshot.json
+            public-feed/coverage.md
+            public-feed/parent.txt
+          retention-days: 3
+          if-no-files-found: error
+    outputs:
+      coverage: ${{ steps.collect.outputs.coverage }}
+  publish:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: public-feed
+          path: feed
+      - name: Publish only public job metadata to job-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git init -b job-data data
+          cd data
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          parent=$(<../feed/parent.txt)
+          if [[ "$parent" != initial ]]; then
+            git fetch --depth=1 origin refs/heads/job-data
+            test "$(git rev-parse FETCH_HEAD)" = "$parent"
+            git update-ref refs/heads/job-data "$parent"
+          fi
+          cp ../feed/{snapshot.json,coverage.md} .
+          git add -- snapshot.json coverage.md
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Daily public job snapshot"
+          git push origin HEAD:refs/heads/job-data
+      - name: Enforce coverage after publishing the diagnostic report
+        if: needs.scan.outputs.coverage != '0'
+        run: |
+          echo "::error::Coverage target missed. See the scan summary for unverified companies."
+          exit 1
+  watchdog:
+    if: github.event.schedule == '47 16 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify today's feed exists without scanning twice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          timestamp=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/snapshot.json?ref=job-data" | jq -er '.generatedAt')
+          test "${timestamp:0:10}" = "$(date -u +%F)" || { echo "::error::Missing daily internship snapshot"; exit 1; }
