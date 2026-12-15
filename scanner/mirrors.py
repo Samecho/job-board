@@ -32,6 +32,7 @@ SOURCES = {
     'morgan': ('eightfold', 'Morgan Stanley', 'morganstanley.eightfold.ai/careers/job/'),
     'stm': ('eightfold', 'STMicroelectronics', 'stmicroelectronics.eightfold.ai/careers/job/'),
     'microsoft': ('eightfold', 'Microsoft', 'microsoft.eightfold.ai/careers/job/'),
+    'qualcomm': ('eightfold', 'Qualcomm', 'qualcomm.eightfold.ai/careers/job/'),
     'minimax': ('feishu_hire', 'MiniMax', 'vrfi1sk8a0.jobs.feishu.cn/'),
     '01ai': ('feishu_hire', '零一万物AGI', '01ai.jobs.feishu.cn/'),
     'moonshot': ('moka', 'moonshot', 'app.mokahr.com/social-recruitment/moonshot/',
@@ -143,9 +144,10 @@ def read(key):
             raise ValueError('mirror employer URL mismatch')
         if stale or not timestamp:
             raise ValueError('stale employer rows')
-        if key == 'microsoft':
+        if key in ('microsoft', 'qualcomm'):
             uid = req or uid
-            url = url.replace('microsoft.eightfold.ai/', 'apply.careers.microsoft.com/')
+            official = 'apply.careers.microsoft.com' if key == 'microsoft' else 'careers.qualcomm.com'
+            url = url.replace(key + '.eightfold.ai/', official + '/', 1)
         jobs.append(Job(str(uid), title, location or '', url, description=description, posted=posted, deadline=deadline))
         timestamps.add(timestamp)
     if not jobs:

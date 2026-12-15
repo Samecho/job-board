@@ -106,18 +106,20 @@ def retry_failures(results, workers):
             complete = not new['error'] and (new['count'] or new.get('confirmedEmpty'))
             if complete or new['count'] >= results[b]['count']:
                 results[b] = new
-    ms = results.get('eightfold:microsoft')
-    if ms and (ms['error'] or not ms['count']):
-        backup = scan_board('mirror:microsoft')
-        if not backup['error']:
-            backup['fallbackFor'] = 'eightfold:microsoft'
-            backup['fallbackReason'] = ms['error'] or 'empty directory'
-            results['eightfold:microsoft'] = backup
+    for employer in ('microsoft', 'qualcomm'):
+        board = 'eightfold:' + employer
+        direct = results.get(board)
+        if direct and (direct['error'] or not direct['count']):
+            backup = scan_board('mirror:' + employer)
+            if not backup['error'] and backup['count'] and backup.get('mirrorAsOf'):
+                backup['fallbackFor'] = board
+                backup['fallbackReason'] = direct['error'] or 'empty directory'
+                results[board] = backup
 
 
 def bulk_workday(boards):
     # Hosted runners regularly receive HTTP 429 on these shared Workday clusters.
-    requested = [b for b in boards if re.match(r'wd:[\w-]+\.wd(?:1|3|5|115)/', b)]
+    requested = [b for b in boards if re.match(r'wd:[\w-]+\.wd(?:1|3|5|115|504)/', b)]
     if not requested:
         return {}
     try:
@@ -127,7 +129,12 @@ def bulk_workday(boards):
         return {}
     results = {}
     for board, (jobs, timestamp) in batches.items():
-        candidates = [listing(job) for job in jobs if STUDENT.search(job.title)]
+        students = [job for job in jobs if STUDENT.search(job.title)]
+        # Walmart Global Tech shares its tenant with hundreds of in-store health placements.
+        if board == 'wd:walmart.wd504/WalmartExternal':
+            students = [j for j in students if not re.search(
+                r'\b(?:pharmacy (?:pre[- ]?)?grad|pharmacy intern|optician|optometry|pre grad intern - sam)', j.title, re.I)]
+        candidates = [listing(job) for job in students]
         results[board] = {'source': 'mirror:' + board, 'count': len(jobs), 'error': None,
                           'mirrorAsOf': timestamp, 'jobs': candidates}
         print(board, len(jobs), len(candidates), 'via public snapshot', timestamp, flush=True)

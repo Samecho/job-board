@@ -264,6 +264,18 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(results[board]['fallbackFor'], board)
         self.assertEqual(results[board]['mirrorAsOf'], DAY)
 
+    def test_qualcomm_backup_needs_verified_nonempty_rows(self):
+        board = 'eightfold:qualcomm'
+        original = dict(count=0, jobs=[], error='HTTP 429', retryAt=float('inf'))
+        with patch('scan.time.sleep'), patch('scan.collect', return_value={}):
+            for count, stamp in [(0, DAY), (1, None), (1, DAY)]:
+                results = {board: original.copy()}
+                with patch('scan.scan_board', return_value=dict(source='mirror:qualcomm', count=count, jobs=[],
+                                                               mirrorAsOf=stamp, error=None)) as fallback:
+                    retry_failures(results, 2)
+                fallback.assert_called_once_with('mirror:qualcomm')
+                self.assertEqual(results[board].get('fallbackFor'), board if count and stamp else None)
+
     def test_shared_employer_no_duplicate_or_unrelated_roles(self):
         companies = {**COMPANY, '2': dict(COMPANY['1'], name='Lab')}
         sources = {'1': {'boards': ['a']}, '2': {'boards': ['a'], 'via': 'Example', 'match': 'Lab'}}
