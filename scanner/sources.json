@@ -328,7 +328,7 @@
   "492": {"name": "Z.ai", "boards": ["render:zhipu", "mirror:zhipu"]},
   "493": {"name": "01.AI", "boards": ["mirror:01ai"]},
   "494": {"name": "Moonshot AI", "boards": ["mirror:moonshot"]},
-  "496": {"name": "NASA", "boards": []},
+  "496": {"name": "NASA", "boards": ["nasa:pathways"], "evidence": "https://www.nasa.gov/careers/pathways/pathways-opportunities/"},
   "497": {"name": "Wing", "boards": ["gh:wing"]},
   "498": {"name": "Intrinsic", "boards": ["gh:intrinsicrobotics"]},
   "499": {"name": "Latitude AI", "boards": ["gh:latitude"]},

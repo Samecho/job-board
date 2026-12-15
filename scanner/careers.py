@@ -274,6 +274,44 @@ def cds(get, key):
     raise ValueError('new CDS postings require review')
 
 
+def nasa(get, key):
+    if key != 'pathways':
+        raise ValueError('unexpected NASA program')
+    base = 'https://www.nasa.gov/careers/pathways/'
+    index = BeautifulSoup(get(base + 'pathways-opportunities/', html=True), 'html.parser').find('main')
+    overview = BeautifulSoup(get(base, html=True), 'html.parser').find('main')
+    if not index or not overview or 'Pathways Opportunities' not in index.get_text(' ', strip=True):
+        raise ValueError('missing NASA Pathways directory')
+    # Many academic majors share one announcement. Check each federal job ID once.
+    ids = set()
+    for page in (index, overview):
+        for link in page.select('a[href*="usajobs.gov/job/"]'):
+            match = re.fullmatch(r'https://(?:www\.)?usajobs\.gov/job/(\d+)/?', link['href'])
+            if not match:
+                raise ValueError('unrecognized NASA job link')
+            ids.add(match[1])
+    if not 0 < len(ids) <= 80:
+        raise ValueError('no verifiable NASA announcement list')
+    active = []
+    for uid in sorted(ids):
+        url = 'https://www.usajobs.gov/job/' + uid
+        doc = BeautifulSoup(get(url, html=True), 'html.parser').find('main')
+        text = doc.get_text(' ', strip=True) if doc else ''
+        if 'National Aeronautics and Space Administration' not in text or not doc.select_one('h1'):
+            raise Incomplete('unverified USAJOBS employer', active)
+        if 'This job announcement has closed' in text:
+            continue
+        if 'Accepting applications' not in text:
+            raise Incomplete('unknown USAJOBS status', active)
+        active.append(Job(uid, doc.h1.get_text(' ', strip=True) + ' (Pathways Internship)', 'United States', url))
+    if not active and not re.search(r'available positions will be posted|applications? (?:are|have) closed',
+                                    overview.get_text(' ', strip=True), re.I):
+        raise ValueError('Pathways intake requires review')
+    print('NASA Pathways:', len(ids), 'unique announcements checked,', len(active), 'open')
+    return active
+
+
 ADAPTERS = {'avature': avature, 'directory': directory, 'talentbrew': talentbrew, 'bamboo': bamboo,
+            'nasa': nasa,
             'render': rendered, 'dover': helicone, 'kuaishou': kuaishou,
             'embedded': embedded, 'cds': cds, 'phenom': phenom, 'ssi': ssi, 'wolfram': wolfram}

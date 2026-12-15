@@ -119,6 +119,8 @@ def report(data):
         boards = ', '.join(c['boards']) or 'Careers page only'
         if c['via']:
             boards = f"[{c['via']}]({c['evidence']}) (shared): " + boards
+        elif 'nasa:pathways' in c['boards']:
+            boards = f"[Pathways employment]({c['evidence']}) via USAJOBS; excludes OSTEM projects"
         for name, timestamp in c['mirrors'].items():
             status += f' via {name} ({timestamp})'
         if c['fallback']:

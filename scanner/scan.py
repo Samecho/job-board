@@ -65,7 +65,7 @@ def scan_board(board, url=None):
         retry_at = retry_after(exc)
     return {'source': board, 'count': len(jobs), 'error': error,
             'mirrorAsOf': mirror_time, 'retryAt': retry_at,
-            'confirmedEmpty': (board.startswith('cds:') or board == 'lever:spotify'
+            'confirmedEmpty': (board.startswith('cds:') or board in ('lever:spotify', 'nasa:pathways')
                                or board.removeprefix('gh:') in EMPTY_CAMPUS)
                               and not error and not jobs,
             'jobs': [asdict(job) for job in jobs if STUDENT.search(job.title) or

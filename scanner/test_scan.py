@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from boards import Incomplete, Job, paged, shopify, amazon, jibe, workday, workable, greenhouse, walmart_detail
 from boards import workday_campus_map, site
+from careers import nasa
 from scan import ROOT, STUDENT, catalog, scan_board, retry_failures, bulk_workday
 from mirrors import verify, fresh, SOURCES, workday_rows
 from snapshot import build, check
@@ -20,6 +21,29 @@ ROW = {'id': '8170944', 'title': 'Software Engineer Intern', 'location': 'Toront
 
 
 class ScannerTests(unittest.TestCase):
+    def test_pathways_checks_each_announcement_and_confirms_closed_intake(self):
+        base = 'https://www.nasa.gov/careers/pathways/'
+        job = 'https://www.usajobs.gov/job/123'
+        header = '<main><h1>Student Trainee</h1>National Aeronautics and Space Administration '
+        pages = {base: '<main>Available positions will be posted in spring</main>',
+                 base + 'pathways-opportunities/': '<main>Pathways Opportunities' +
+                     f'<a href="{job}">Apply here</a>' * 2 + '</main>',
+                 job: header + 'This job announcement has closed</main>'}
+        calls = []
+        def get(url, html):
+            calls.append(url)
+            return pages[url]
+        self.assertEqual(nasa(get, 'pathways'), [])
+        self.assertEqual(calls.count(job), 1)
+        pages[base] = '<main>See new announcements</main>'
+        with self.assertRaises(ValueError):
+            nasa(get, 'pathways')
+        pages[job] = header + 'Pending</main>'
+        with self.assertRaises(Incomplete):
+            nasa(get, 'pathways')
+        pages[job] = header + 'Accepting applications</main>'
+        self.assertEqual(nasa(get, 'pathways')[0].id, '123')
+
     def test_workday_mirror_requires_exact_site_and_freshness(self):
         board = 'wd:example.wd5/External'
         now = datetime.now(timezone.utc).isoformat()
