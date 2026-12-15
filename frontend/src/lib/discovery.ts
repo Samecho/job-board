@@ -22,6 +22,9 @@ export type Listing = {
   lastSeen: string;
   retained?: boolean;
   alsoFor?: string[];
+  degrees?: (keyof typeof degreeLabels)[];
+  degreeSource?: "title" | "description";
+  csMajor?: boolean;
 };
 
 export const tiers = ["S+", "S", "A+", "A", "B+"];
@@ -91,11 +94,43 @@ export function listingRegions(location: string) {
     "Bay Area": bayArea, Remote: /\bremote\b/.test(place) };
 }
 
-export const fields = {
+const fields = {
   "Software engineering": /\b(software|swe|sde|developer|full[ -]?stack|front[ -]?end|back[ -]?end|firmware|embedded|compiler|platform|infrastructure|cloud|devops|site reliability|sre|systems? engineer\w*|ios|android)\b/i,
-  "AI & machine learning": /\b(ml|ai|machine learning|artificial intelligence|deep learning|llms?|computer vision|nlp|robotics|mle|applied scientist)\b/i,
+  "AI & machine learning": /\b(ml|ai|machine[ -]learning|artificial intelligence|deep[ -]learning|llms?|computer vision|nlp|robotics|mle|applied scientist|genai|foundation models?|language models?|multi-agent|reinforcement learning|model inference|inference intern)\b/i,
   "Data & analytics": /\b(data|analytics|business intelligence|quantitative|statistics)\b/i,
 };
+
+export const allCS = "All CS roles";
+export const roleOptions = [allCS, ...Object.keys(fields)];
+const otherCS = [
+  /\b(computer (?:science|engineering|architecture|graphics|networks?)|computing science|human[ -]computer interaction|algorithms?|programmer|databases?|distributed systems|operating systems|hpc|high[ -]performance computing|cuda|rendering|game engine|game development)\b/i,
+  /\b(cyber[ -]?security|infosec|cryptography|(?:application|enterprise|information|network|product) security|security (?:engineer\w*|research\w*|analyst|verification)|network (?:development )?engineer\w*|information technology|it (?:engineer\w*|operations|intern\w*|support))\b/i,
+  /\b(test automation|automated testing|sdet|qa automation|solutions? architect\w*|forward deployed engineer\w*|devsecops|web development|quant research\w*|(?:game|systems|parallel|network) programming)\b/i,
+  /\b(informatique|genie logiciel|developpement logiciel|cybersecurite|science des donnees|intelligence artificielle)\b|软件开发|软件工程|机器学习|算法|数据科学|人工智能/i,
+];
+
+export function matchesRole(job: Pick<Listing, "title" | "csMajor">, field: string) {
+  if (!field) return true;
+  if (field === allCS && job.csMajor) return true;
+  const title = normalizeSearch(job.title);
+  // A company's name or a hardware team's focus can look like a role (e.g. "Robotics Mechanical Engineer").
+  if (/\b(?:mechanical|thermal|civil|construction|manufacturing|electrical) (?:design |project )?(?:engineer\w*|management)\b|\b(?:sales specialist|marketing intern|data entry|data cent(?:er|re) technician|physical security)\b/.test(title)
+      && !/\b(?:software|developer|machine learning|firmware|data analyst)\b/.test(title)) return false;
+  if (field === allCS) {
+    return Object.values(fields).some(pattern => pattern.test(title)) || otherCS.some(pattern => pattern.test(title));
+  }
+  return fields[field as keyof typeof fields]?.test(title) ?? false;
+}
+
+export const degreeLabels = { bachelor: "Bachelor's", master: "Master's", phd: "PhD" };
+export const unspecified = "Not specified";
+export const degreeOptions = [...Object.values(degreeLabels), unspecified];
+
+export function matchesDegree(job: Pick<Listing, "degrees">, degree: string, includeUnspecified = false) {
+  if (!degree) return true;
+  if (!job.degrees?.length) return degree === unspecified || includeUnspecified;
+  return job.degrees.some(level => degreeLabels[level] === degree);
+}
 
 export function matchesTerm(title: string, term: string) {
   if (!term) return true;
@@ -109,5 +144,7 @@ export function validSnapshot(d: Snapshot) {
     Array.isArray(d.companies) && d.companies.length > 0 && d.companies.length === d.stats.complete + d.stats.missing &&
     d.companies.every(c => typeof c?.name === "string" && Array.isArray(c.issues) && tiers.includes(c.tier)) &&
     Array.isArray(d.jobs) && d.jobs.every(j => j && [j.companyId, j.id, j.title, j.location, j.url,
-      j.firstSeen, j.lastSeen].every(v => typeof v === "string") && (!j.alsoFor || Array.isArray(j.alsoFor)));
+      j.firstSeen, j.lastSeen].every(v => typeof v === "string") && (!j.alsoFor || Array.isArray(j.alsoFor)) &&
+      (j.degrees === undefined || (Array.isArray(j.degrees) && j.degrees.every(level => Object.hasOwn(degreeLabels, level)))) &&
+      (j.csMajor === undefined || typeof j.csMajor === "boolean"));
 }

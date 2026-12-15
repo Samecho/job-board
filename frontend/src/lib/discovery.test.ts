@@ -1,5 +1,41 @@
 import { expect, test } from "vitest";
-import { findApplication, listingRegions, matchesTerm, normalizeSearch, publicLink, validSnapshot, type Snapshot } from "./discovery";
+import {
+  findApplication, listingRegions, matchesDegree, matchesRole, matchesTerm, normalizeSearch, publicLink,
+  validSnapshot, type Snapshot,
+} from "./discovery";
+
+test("All CS roles includes the existing directions and related computing roles", () => {
+  for (const title of ["SWE Intern", "ML Engineer Intern", "Summer Data Analyst", "Co-op, Network Security Engineer",
+    "Test Automation Intern", "Stagiaire en génie logiciel", "Algorithms Intern", "Security Research Intern",
+    "Internships: Computer Architecture", "Network Development Engineer Intern", "IT Engineer Intern"]) {
+    expect(matchesRole({ title }, "All CS roles")).toBe(true);
+  }
+  expect(matchesRole({ title: "Data Analyst Intern" }, "Software engineering")).toBe(false);
+  expect(matchesRole({ title: "AI Software Engineer Intern" }, "AI & machine learning")).toBe(true);
+  expect(matchesRole({ title: "Product Management Intern", csMajor: true }, "All CS roles")).toBe(true);
+  expect(matchesRole({ title: "Product Management Intern", csMajor: true }, "Software engineering")).toBe(false);
+});
+
+test("All roles still includes non-technical posts; CS excludes misleading title matches", () => {
+  for (const title of ["Accounting Intern", "Physical Security Intern", "Robotics Mechanical Design Engineer Intern",
+    "Marketing Intern - Fauna Robotics", "Data Center Technician, Intern", "Data Entry Intern"]) {
+    expect(matchesRole({ title }, "")).toBe(true);
+    expect(matchesRole({ title }, "All CS roles")).toBe(false);
+  }
+});
+
+test("degree levels overlap, while an absent or unclear level is never inferred", () => {
+  expect(matchesDegree({ degrees: ["bachelor", "master"] }, "Bachelor's")).toBe(true);
+  expect(matchesDegree({ degrees: ["bachelor", "master"] }, "Master's")).toBe(true);
+  expect(matchesDegree({ degrees: ["bachelor", "master"] }, "PhD")).toBe(false);
+  expect(matchesDegree({ degrees: ["phd"] }, "PhD")).toBe(true);
+  expect(matchesDegree({ degrees: ["phd"] }, "Not specified")).toBe(false);
+  expect(matchesDegree({}, "Bachelor's")).toBe(false);
+  expect(matchesDegree({}, "Bachelor's", true)).toBe(true);
+  expect(matchesDegree({ degrees: ["master", "phd"] }, "Bachelor's", true)).toBe(false);
+  expect(matchesDegree({}, "Not specified")).toBe(true);
+  expect(matchesDegree({}, "")).toBe(true);
+});
 
 test("uses a scoped requisition match or a posting URL; never hides a draft or another job", () => {
   const url = "https://example.org/jobs?gh_jid=1";

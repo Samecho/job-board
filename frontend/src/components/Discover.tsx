@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowUpRight, CheckCircle2, ChevronDown, Plus, SearchX } from "lucide-react";
 import type { Application, Company } from "../types";
-import { fields, findApplication, listingRegions, matchesTerm, normalizeSearch, publicLink, tiers, validSnapshot, type Snapshot } from "../lib/discovery";
+import {
+  allCS, degreeLabels, degreeOptions, findApplication, listingRegions, matchesDegree, matchesRole,
+  matchesTerm, normalizeSearch, publicLink, roleOptions, tiers, unspecified, validSnapshot, type Snapshot,
+} from "../lib/discovery";
 import { SearchBox, type OpenCompany } from "./Workspace";
 import "../styles/discover.css";
 
 const feed = "https://raw.githubusercontent.com/Samecho/job-board/job-data/snapshot.json";
 const report = "https://github.com/Samecho/job-board/blob/job-data/coverage.md";
-const defaults = { query: "", region: "", field: "", tier: "", term: "", recent: false, saved: false, hideApplied: true };
+const defaults = {
+  query: "", region: "", field: "", degree: "", tier: "", term: "",
+  recent: false, saved: false, hideApplied: true, includeUnspecified: false,
+};
 const pageSize = 50;
 
 type Props = { applications: Application[]; companies: Company[]; open: OpenCompany };
@@ -49,7 +55,8 @@ function Results({ data, applications, companies, open }: Props & { data: Snapsh
   const [filters, setFilters] = useState(defaults);
   const [limit, setLimit] = useState(pageSize);
   const change = (patch: Partial<typeof defaults>) => {
-    setFilters(current => ({ ...current, ...patch }));
+    setFilters(current => ({ ...current, ...patch,
+      includeUnspecified: patch.degree !== undefined ? false : patch.includeUnspecified ?? current.includeUnspecified }));
     setLimit(pageSize);
   };
   const day = data.generatedAt.slice(0, 10);
@@ -73,16 +80,16 @@ function Results({ data, applications, companies, open }: Props & { data: Snapsh
       || a.job.title.localeCompare(b.job.title));
   }, [data, applications, companies]);
 
-  const { query, region, field, tier, term, recent, saved, hideApplied } = filters;
+  const { query, region, field, degree, tier, term, recent, saved, hideApplied, includeUnspecified } = filters;
   const words = normalizeSearch(query).trim().split(/\s+/);
   const matches = rows.filter(r =>
     (!hideApplied || !r.app || r.app.is_draft) && (!saved || r.saved) &&
     (!recent || (!r.job.retained && r.job.firstSeen === day)) &&
     (!tier || r.ranks.includes(tier)) && (!region || r.regions[region as keyof typeof r.regions]) &&
-    (!field || fields[field as keyof typeof fields].test(r.job.title)) &&
+    matchesDegree(r.job, degree, includeUnspecified) && matchesRole(r.job, field) &&
     matchesTerm(r.job.title, term) && words.every(w => r.text.includes(w)));
   const baseline = rows.every(r => r.job.firstSeen === day);
-  const select = (key: "region" | "field" | "term" | "tier", label: string, options: string[]) => (
+  const select = (key: "region" | "field" | "degree" | "term" | "tier", label: string, options: string[]) => (
     <select aria-label={label} value={filters[key]} onChange={e => change({ [key]: e.target.value })}>
       <option value="">{label}</option>
       {options.map(value => <option key={value}>{value}</option>)}
@@ -92,18 +99,24 @@ function Results({ data, applications, companies, open }: Props & { data: Snapsh
     <div className="tools">
       <SearchBox value={query} change={query => change({ query })} placeholder="Search jobs, companies, cities or IDs" />
       {select("region", "All locations", Object.keys(listingRegions("")))}
-      {select("field", "All roles", Object.keys(fields))}
+      {select("field", "All roles", roleOptions)}
+      {select("degree", "All degrees", degreeOptions)}
       {select("term", "All terms", ["Summer 2027", "Fall 2027"])}
       {select("tier", "All tiers", tiers)}
     </div>
     <div className="scan-options">
       <strong role="status">{matches.length.toLocaleString()} {matches.length === 1 ? "match" : "matches"}</strong>
+      {degree && degree !== unspecified && <label><input type="checkbox" checked={includeUnspecified}
+        onChange={e => change({ includeUnspecified: e.target.checked })}/>Include unspecified</label>}
       {!baseline && <label><input type="checkbox" checked={recent} onChange={e => change({ recent: e.target.checked })}/>New this scan</label>}
       <label><input type="checkbox" checked={saved} onChange={e => change({ saved: e.target.checked })}/>Saved companies</label>
       <label><input type="checkbox" checked={hideApplied} onChange={e => change({ hideApplied: e.target.checked })}/>Hide applied</label>
       {Object.keys(defaults).some(key => filters[key as keyof typeof filters] !== defaults[key as keyof typeof filters]) &&
         <button className="text-link" onClick={() => change(defaults)}>Reset filters</button>}
     </div>
+    {degree && <p className="scan-hint">{degree === unspecified
+      ? "No degree level found in the title or available description. Check the posting for requirements."
+      : "Degree matches come from titles and available descriptions. A posting can list multiple levels."}</p>}
     <div className="scan-heading">
       <span>Role &amp; company</span><span>Location</span><span title="Date found by the scanner, not the posting date">First seen</span><span>Tracker</span>
     </div>
@@ -117,6 +130,13 @@ function Results({ data, applications, companies, open }: Props & { data: Snapsh
           <div className="scan-meta">
             <span className={"tier tier-" + employer.tier}>{employer.tier}</span>
             {employer.name}{employer.via && " via " + employer.via}
+            {!!job.degrees?.length && <span className="scan-degrees"
+              title={job.degreeSource === "title" ? "From the job title" : "From the job description"}>
+              {job.degrees.map(level => degreeLabels[level]).join(" / ")}
+            </span>}
+            {includeUnspecified && !job.degrees?.length && <span>Degree not specified</span>}
+            {field === allCS && job.csMajor && !matchesRole({ title: job.title }, allCS) &&
+              <span title="CS or related major listed in the job description">CS in qualifications</span>}
             {employer.issues.length > 0 && <span>Partial source</span>}
             {Object.keys(employer.mirrors ?? {}).length > 0 &&
               <span title={Object.values(employer.mirrors ?? {}).join(", ")}>Public mirror</span>}
@@ -138,7 +158,7 @@ function Results({ data, applications, companies, open }: Props & { data: Snapsh
       </div>;
     })}
     {!matches.length && <div className="scan-empty"><SearchX size={24} /><strong>No matching internships</strong>
-      <span>Try fewer filters. Terms and roles are matched from job titles.</span>
+      <span>Try fewer filters. Some postings don't specify a degree or term.</span>
       <button className="button ghost" onClick={() => change(defaults)}>Show all untracked roles</button>
     </div>}
     {limit < matches.length && <div className="scan-more">
