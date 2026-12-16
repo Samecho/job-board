@@ -1,4 +1,4 @@
-import type { Application } from "../types";
+import type { Application, Company } from "../types";
 
 export type Queue = "All" | "To do" | "Waiting" | "Drafts" | "Closed";
 export const queues: Queue[] = ["All", "To do", "Waiting", "Drafts", "Closed"];
@@ -53,6 +53,21 @@ export const matches = (query: string, fields: (string | undefined | null)[]) =>
     .split(/\s+/)
     .every((word) => haystack.includes(word));
 };
+
+// A company-level invitation is work to do, not another submitted application.
+export function companyTasks(companies: Company[], query: string, stage: string) {
+  return companies.flatMap((c) => {
+    const status = c.unmatched_stage;
+    if (status !== "OA" && status !== "Interview" && status !== "Offer") return [];
+    const done = status === "OA" && !!c.unmatched_oa_completed;
+    const action = status === "OA" ? (done ? "Awaiting result" : "Complete assessment")
+      : status === "Interview" ? "Prepare interview" : "Review offer";
+    if ((stage && stage !== status) ||
+        !matches(query, [c.name, ...(c.aliases ?? []), status, "Role unknown", c.notes, action])) return [];
+    return [{ c, a: null, v: undefined, action, bucket: done ? "Waiting" as const : "To do" as const }];
+  });
+}
+
 export function webLink(url?: string) {
   if (!url) return undefined;
   try {

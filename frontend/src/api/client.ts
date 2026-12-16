@@ -47,11 +47,14 @@ function canonicalCompanyId(companyId: number) {
 }
 
 function mergeCompanyStates(current: CompanyState | undefined, incoming: CompanyState, companyId: number): CompanyState {
+  const pending = current?.unmatched_stage ? current : incoming;
   const notes = [...new Set([current?.notes, incoming.notes].filter((value): value is string => Boolean(value)))].join("\n\n");
   return {
     company_id: companyId,
     is_favourite: Boolean(current?.is_favourite || incoming.is_favourite),
-    unmatched_stage: current?.unmatched_stage ?? incoming.unmatched_stage ?? null,
+    unmatched_stage: pending.unmatched_stage ?? null,
+    unmatched_oa_completed: pending.unmatched_oa_completed,
+    unmatched_updated_at: pending.unmatched_updated_at,
     notes,
     link: current?.link || incoming.link || "",
     main_locations: current?.main_locations || incoming.main_locations || "",
@@ -377,6 +380,8 @@ function companyRows(states: CompanyState[], apps: Application[], resumeVersions
       application_count,
       is_favourite: Boolean(state?.is_favourite),
       unmatched_stage: state?.unmatched_stage ?? null,
+      unmatched_oa_completed: state?.unmatched_oa_completed,
+      unmatched_updated_at: state?.unmatched_stage ? state.unmatched_updated_at ?? state.updated_at : undefined,
       resume_count: resumeCounts.get(company.id) || 0,
     };
   }).sort((a, b) => (tierOrder.indexOf(a.tier) - tierOrder.indexOf(b.tier)) || a.name.localeCompare(b.name));
@@ -394,6 +399,8 @@ async function updateCompany(id: number, data: CompanyUpdate) {
     company_id: id,
     is_favourite: data.is_favourite ?? current.is_favourite ?? false,
     unmatched_stage: current.unmatched_stage ?? null,
+    unmatched_oa_completed: current.unmatched_oa_completed,
+    unmatched_updated_at: current.unmatched_updated_at,
     notes: data.notes ?? current.notes,
     link: data.link ?? current.link,
     main_locations: data.main_locations ?? current.main_locations,
@@ -418,8 +425,20 @@ async function matchCompanyStage(transaction: IDBTransaction, companyId: number)
   if (candidates.length !== 1) return;
   const app = candidates[0];
   await req(store.put({ ...app, application_stage: stage, stage_history: applicationHistory(app, stage), updated_at: now(),
+    ...(stage === "OA" && state.unmatched_oa_completed ? { assessment_status: "completed" } : {}),
     notes: `[Auto-matched ${stage}: only remaining eligible application, ${now()}]\n\n${app.notes || ""}` }));
-  await req(states.put({ ...state, unmatched_stage: null, updated_at: now() }));
+  await req(states.put({ ...state, unmatched_stage: null, unmatched_oa_completed: false, unmatched_updated_at: undefined, updated_at: now() }));
+}
+
+async function setUnmatchedOACompleted(companyId: number, expectedUpdate: string, completed: boolean) {
+  await tx(["company_states"], "readwrite", async (_, transaction) => {
+    const store = transaction.objectStore("company_states");
+    const state = await req<CompanyState | undefined>(store.get(companyId));
+    if (state?.unmatched_stage !== "OA" || (state.unmatched_updated_at ?? state.updated_at) !== expectedUpdate)
+      throw new Error("This assessment has changed. Refresh the page before updating it.");
+    const timestamp = now();
+    await req(store.put({ ...state, unmatched_oa_completed: completed, unmatched_updated_at: timestamp, updated_at: timestamp }));
+  });
 }
 
 async function markCompanyStage(companyId: number, stage: ApplicationStage | null) {
@@ -430,7 +449,7 @@ async function markCompanyStage(companyId: number, stage: ApplicationStage | nul
     const state = await req<CompanyState | undefined>(store.get(companyId));
     await req(store.put({ ...(state || { company_id: companyId, notes: current.notes, link: current.link,
       main_locations: current.main_locations, is_favourite: current.is_favourite }),
-      unmatched_stage: stage, updated_at: now() }));
+      unmatched_stage: stage, unmatched_oa_completed: false, unmatched_updated_at: stage ? now() : undefined, updated_at: now() }));
     await matchCompanyStage(transaction, companyId);
   });
 }
@@ -891,6 +910,7 @@ export const api = {
   },
   applications,
   markCompanyStage,
+  setUnmatchedOACompleted,
   createApplication: async (data: Pick<Application, "company_id" | "job_title" | "job_description" | "notes">
     & Partial<Omit<Application, "id" | "created_at" | "updated_at">>) => {
     return tx(["applications"], "readwrite", async (_, transaction) => {

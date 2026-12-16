@@ -7,12 +7,14 @@ import {
   ExternalLink,
   FileText,
   Plus,
+  Undo2,
 } from "lucide-react";
 import { api } from "../api/client";
 import type { Company, GeneratedResume, Application } from "../types";
 import { APPLICATION_STAGES } from "../lib/applicationStages";
 import {
   actionOf,
+  companyTasks,
   dateKey,
   due,
   matches,
@@ -52,13 +54,15 @@ export function Applications({ apps, companies, resumes, open, add, refresh, fil
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [undo, setUndo] = useState<Application | null>(null);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const byCompany = useMemo(() => new Map(companies.map((c) => [c.id, c])), [companies]);
   const byResume = useMemo(() => new Map(resumes.map((v) => [v.id, v])), [resumes]);
   const { query, stage, queue, sort, page } = filter;
   const update = (values: Partial<ApplicationFilter>) => setFilter({ ...filter, page: 0, ...values });
   const rows = useMemo(
-    () =>
-      apps.flatMap((a) => {
+    () => [
+      ...companyTasks(companies, query, stage),
+      ...apps.flatMap((a) => {
         const c = byCompany.get(a.company_id);
         const v = byResume.get(a.assigned_resume_version_id ?? -1);
         if (
@@ -82,25 +86,41 @@ export function Applications({ apps, companies, resumes, open, add, refresh, fil
           return [];
         return [{ a, c, v, bucket: queueOf(a) }];
       }),
-    [apps, query, stage, byCompany, byResume],
+    ],
+    [apps, companies, query, stage, byCompany, byResume],
   );
   const list = rows
     .filter((r) => queue === "All" || r.bucket === queue)
     .sort((l, r) => {
-      const latest = r.a.updated_at.localeCompare(l.a.updated_at);
+      const latest = (r.a?.updated_at ?? r.c.unmatched_updated_at ?? "").localeCompare(
+        l.a?.updated_at ?? l.c.unmatched_updated_at ?? "",
+      );
       if (sort === "Recent activity") return latest;
       if (sort === "Company") return l.c.name.localeCompare(r.c.name) || latest;
       if (sort === "Applied date")
-        return (r.a.is_draft ? "" : r.a.submitted_at || r.a.created_at).localeCompare(
-          l.a.is_draft ? "" : l.a.submitted_at || l.a.created_at,
+        return (!r.a || r.a.is_draft ? "" : r.a.submitted_at || r.a.created_at).localeCompare(
+          !l.a || l.a.is_draft ? "" : l.a.submitted_at || l.a.created_at,
         );
       return (
         order.indexOf(l.bucket) - order.indexOf(r.bucket) ||
-        (due(l.a) || "z").localeCompare(due(r.a) || "z") ||
+        (l.a ? due(l.a) || "z" : "").localeCompare(r.a ? due(r.a) || "z" : "") ||
         latest
       );
     });
   const index = Math.min(page, Math.max(0, Math.ceil(list.length / pageSize) - 1));
+  const toggleCompanyOA = async (c: Company) => {
+    setBusy(true);
+    setUndo(null);
+    try {
+      await api.setUnmatchedOACompleted(c.id, c.unmatched_updated_at ?? "", !c.unmatched_oa_completed);
+      await refresh();
+      setNotice(c.name + (c.unmatched_oa_completed ? ": assessment reopened." : ": assessment complete. Reopen it in Waiting."));
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Could not save this update.");
+    } finally {
+      setBusy(false);
+    }
+  };
   const complete = async (a: Application, reverse = false) => {
     setBusy(true);
     try {
@@ -171,7 +191,7 @@ export function Applications({ apps, companies, resumes, open, add, refresh, fil
           </button>
         </div>
       )}
-      {!apps.length ? (
+      {!apps.length && !companies.some((c) => c.unmatched_stage) ? (
         <div className="blank">
           <BriefcaseBusiness size={32} />
           <h2>Track your first role</h2>
@@ -192,7 +212,49 @@ export function Applications({ apps, companies, resumes, open, add, refresh, fil
             <span>Updated</span>
             <span>Files & links</span>
           </div>
-          {list.slice(index * pageSize, (index + 1) * pageSize).map(({ a, c, v, bucket }) => {
+          {list.slice(index * pageSize, (index + 1) * pageSize).map((row) => {
+            const { c } = row;
+            if (!row.a) {
+              const toggleLabel = (c.unmatched_oa_completed ? "Reopen OA for " : "Complete OA for ") + c.name;
+              return (
+                <article key={"company-" + c.id} className="job-row data-row">
+                  <button className="identity" aria-expanded={expanded === c.id}
+                    onClick={() => setExpanded(expanded === c.id ? null : c.id)}>
+                    <CompanyLogo company={c} />
+                    <span>
+                      <strong>{c.name}</strong>
+                      <small>Role unknown · {expanded === c.id ? "Hide details" : "Show details"}</small>
+                    </span>
+                  </button>
+                  <div>
+                    <button className="stage" data-stage={c.unmatched_stage} onClick={() => open(c)}>
+                      {c.unmatched_stage}
+                    </button>
+                  </div>
+                  <div className="next-step">{row.action}</div>
+                  <time dateTime={c.unmatched_updated_at}>{c.unmatched_updated_at ? shortDate(c.unmatched_updated_at) : "—"}</time>
+                  <div className="row-actions">
+                    {c.unmatched_stage === "OA" && (
+                      <button disabled={busy} title={toggleLabel} aria-label={toggleLabel} onClick={() => toggleCompanyOA(c)}>
+                        {c.unmatched_oa_completed ? <Undo2 size={16} /> : <Check size={16} />}
+                      </button>
+                    )}
+                    <button aria-label={"Manage update for " + c.name} onClick={() => open(c)}>
+                      <ChevronRight size={17} />
+                    </button>
+                  </div>
+                  {expanded === c.id && (
+                    <div className="task-notes">
+                      <strong>Company notes · Not linked to a specific application</strong>
+                      <div>{c.notes?.split(/(https?:\/\/[^\s]+)/gi).map((part, i) =>
+                        i % 2 && webLink(part) ? <a key={i} href={webLink(part)} target="_blank" rel="noreferrer">{part}</a> : part
+                      ) || "No notes yet."}</div>
+                    </div>
+                  )}
+                </article>
+              );
+            }
+            const { a, v, bucket } = row;
             const deadline = bucket !== "Closed" ? due(a).slice(0, 10) : "";
             const url = webLink(a.job_url);
             const detail = [c.name, a.location, a.requisition_id].filter(Boolean).join("  ·  ");

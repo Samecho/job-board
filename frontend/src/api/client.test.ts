@@ -16,6 +16,7 @@ vi.mock("../lib/resumeLatex", async importOriginal => {
 });
 
 import { api } from "./client";
+import { companyTasks, queueOf } from "../lib/tracker";
 
 function deleteDatabase(): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -155,6 +156,32 @@ describe("resume version persistence", () => {
     expect(apps.find(app => app.id === second.id)?.stage_history).toEqual(["Applied", "Interview"]);
     await api.markCompanyStage(1, "Rejected");
     expect((await api.analytics()).application_flows).toContainEqual({ source: "Interview", target: "Rejected", count: 1 });
+  });
+
+  it("tracks one company OA without modifying prior assessments, including after backup and matching", async () => {
+    const create = (job_title: string) => api.createApplication({ company_id: 1, job_title, job_description: "JD", notes: "" });
+    const old = await create("Old");
+    await api.updateApplication(old.id, { application_stage: "Rejected", assessment_status: "completed" });
+    const first = await create("Backend");
+    const last = await create("Systems");
+    const previous = await api.applications(1);
+    await api.markCompanyStage(1, "OA");
+    const tasks = async () => companyTasks(await api.companies(), "", "");
+    const initial = await tasks();
+    expect(initial).toHaveLength(1);
+    expect(initial[0].bucket).toBe("To do");
+    await api.setUnmatchedOACompleted(1, initial[0].c.unmatched_updated_at!, true);
+    await api.updateCompany(1, { notes: "Invitation" });
+    const backup = await api.exportBackup();
+    await api.importBackup(new File([backup], "backup.zip"));
+    expect((await tasks())[0].bucket).toBe("Waiting");
+    expect(await api.applications(1)).toEqual(previous);
+    await api.updateApplication(first.id, { application_stage: "Rejected" });
+    expect(await tasks()).toEqual([]);
+    const matched = (await api.applications(1)).find(a => a.id === last.id)!;
+    expect(matched).toMatchObject({ application_stage: "OA", assessment_status: "completed" });
+    expect(queueOf(matched)).toBe("Waiting");
+    await expect(api.setUnmatchedOACompleted(1, initial[0].c.unmatched_updated_at!, false)).rejects.toThrow(/changed/);
   });
 
   it("reports unmatched stages separately without changing application counts or flow", async () => {

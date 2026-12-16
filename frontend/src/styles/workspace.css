@@ -328,6 +328,18 @@ a svg {
 .job-row {
   grid-template-columns: minmax(0, 2fr) minmax(95px, 0.6fr) minmax(0, 1fr) 90px 135px;
 }
+.task-notes {
+  grid-column: 1 / -1;
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 18rem;
+  overflow: auto;
+}
 .columns {
   color: var(--muted);
   background: var(--soft);
