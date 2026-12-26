@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 from urllib.parse import urlsplit
 import tempfile
+import time
 from threading import Lock
 
 import requests
@@ -64,6 +65,28 @@ def manifest():
     data = Client()(BASE + 'manifest.json')
     fresh(data['generated_at'])
     return data
+
+
+def wait_for_workday_manifest():
+    # The publisher replaces Parquet files before replacing the shared manifest.
+    # Wait before any workers start so none cache a mix of two generations.
+    url = BASE + 'workday/jobs.parquet'
+    try:
+        with requests.head(url, timeout=(6, 10), allow_redirects=False) as response:
+            if response.status_code != 200 or not response.headers.get('Content-Length', '').isdigit():
+                return
+            length = int(response.headers['Content-Length'])
+    except requests.RequestException:
+        return  # HEAD is optional. The download still checks both size and digest.
+    for attempt in range(16):
+        info = manifest()['by_ats']['workday']
+        if info['parquet_size_bytes'] == length:
+            return
+        if attempt == 15:
+            raise ValueError('Workday manifest out of sync')
+        print('Workday mirror rotating; rechecking manifest in 3 minutes', flush=True)
+        time.sleep(180)
+        manifest.cache_clear()
 
 
 def verify(path, meta):
@@ -196,6 +219,7 @@ def workday_batch(boards):
     for board in boards:
         tenant, site = board[3:].split('/')
         hosts[(tenant + '.myworkdayjobs.com', site.lower())] = board
+    wait_for_workday_manifest()
     _, path, expected = files('workday')
     groups = {}
     with duckdb.connect(config={'threads': 2, 'memory_limit': '500MB',

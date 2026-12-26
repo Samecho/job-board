@@ -77,7 +77,7 @@ def scan_board(board, url=None):
                               and not error and not jobs,
             'jobs': [listing(job) for job in jobs if STUDENT.search(job.title) or
                      board in ('amazon:intern', 'campus:google', 'campus:apple', 'site:deshaw',
-                               'site:netapp', 'render:alibaba', 'kuaishou:campus')]}
+                               'mathworks:internships', 'site:netapp', 'render:alibaba', 'kuaishou:campus')]}
 
 
 def collect(boards, workers, cache=None, pages=None):

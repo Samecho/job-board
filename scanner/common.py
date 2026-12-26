@@ -56,6 +56,8 @@ class Client:
         self.last = time.monotonic()
         res.raise_for_status()
         if res.status_code != 200:
+            if res.status_code == 302 and '<title>Unplanned Outage</title>' in res.text:
+                raise ValueError('employer portal reports an unplanned outage')
             raise ValueError('unexpected HTTP status')
         if html:
             return res.text

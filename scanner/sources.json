@@ -242,7 +242,7 @@
   "367": {"name": "Applied Intuition", "boards": ["ashby:applied"]},
   "368": {"name": "Nuro", "boards": ["gh:nuro"]},
   "370": {"name": "Mobileye", "boards": ["lever-eu:mobileye"]},
-  "382": {"name": "MathWorks", "boards": []},
+  "382": {"name": "MathWorks", "boards": ["mathworks:internships"]},
   "383": {"name": "Wolfram", "boards": ["wolfram:all"]},
   "384": {"name": "Ansys", "boards": ["talentbrew:synopsys"], "via": "Synopsys", "match": "Ansys", "evidence": "https://www.ansys.com/careers"},
   "385": {"name": "Cadence Design Systems", "boards": ["wd:cadence.wd1/External_Careers", "campusmap:cadence.wd1/University_Talent_Intern"]},

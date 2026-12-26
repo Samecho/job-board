@@ -8,10 +8,10 @@ from unittest.mock import patch
 
 from boards import Incomplete, Job, paged, shopify, amazon, jibe, workday, workable, greenhouse, walmart_detail
 from boards import workday_campus_map, site, confirm_openevidence_empty, sap_pages, ashby, dwave_api
-from careers import nasa, cds
+from careers import nasa, cds, mathworks
 from education import education_tags
 from scan import ROOT, STUDENT, catalog, scan_board, retry_failures, bulk_workday
-from mirrors import verify, fresh, SOURCES, workday_rows
+from mirrors import verify, fresh, SOURCES, workday_rows, wait_for_workday_manifest
 from snapshot import build, check
 
 DAY = '2026-12-15'
@@ -22,6 +22,32 @@ ROW = {'id': '8170944', 'title': 'Software Engineer Intern', 'location': 'Toront
 
 
 class ScannerTests(unittest.TestCase):
+    def test_workday_rotation_waits_for_matching_manifest(self):
+        with patch('mirrors.requests.head') as head, patch('mirrors.manifest') as manifest, \
+                patch('mirrors.time.sleep') as sleep:
+            response = head.return_value.__enter__.return_value
+            response.status_code = 200
+            response.headers = {'Content-Length': '22'}
+            manifest.side_effect = [{'by_ats': {'workday': {'parquet_size_bytes': n}}} for n in (21, 22)]
+            wait_for_workday_manifest()
+            sleep.assert_called_once_with(180)
+            manifest.cache_clear.assert_called_once()
+            manifest.side_effect = None
+            manifest.return_value = {'by_ats': {'workday': {'parquet_size_bytes': 21}}}
+            with self.assertRaisesRegex(ValueError, 'out of sync'):
+                wait_for_workday_manifest()
+
+    def test_mathworks_requires_global_filter_and_distinct_ids(self):
+        page = '''<select class="loc_filter"><option selected value="0">All Locations</option></select>
+                  <a id="remove_job_facet_1755"><span class="refine_category_count">2</span>Internships</a>
+                  <div class="search_result_desc"><div class="search_title">
+                  <a href="/company/jobs/opportunities/123-intern">Intern</a></div></div>'''
+        rows = mathworks(lambda url, **kw: page.replace('123', '456') if '&page=2' in url else page, 'internships')
+        self.assertEqual([row.id for row in rows], ['123', '456'])
+        for bad in (page, page.replace('value="0"', 'value="US"')):
+            with self.assertRaises(Incomplete):
+                mathworks(lambda url, **kw: bad, 'internships')
+
     def test_sap_recovers_only_exact_totals(self):
         jobs = [Job(str(i), 'Intern', '', ROW['url']) for i in range(51)]
         def fetch(offset, size):
@@ -108,6 +134,8 @@ class ScannerTests(unittest.TestCase):
                 "Read from OpenEvidence's own career site · last checked " + date)
         with patch('mirrors.empty_ashby_tenant', return_value=now.isoformat()):
             self.assertTrue(confirm_openevidence_empty(lambda *a, **k: page))
+            updated = page.replace('own career site', 'careers site on Ashby')
+            self.assertTrue(confirm_openevidence_empty(lambda *a, **k: updated))
             for bad in [page.replace(date, 'Jan 01, 2001'), page.replace('no open roles', 'new roles')]:
                 with self.assertRaises(ValueError):
                     confirm_openevidence_empty(lambda *a, **k: bad)

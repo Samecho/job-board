@@ -63,7 +63,8 @@ def confirm_openevidence_empty(get):
     checked = mirrors.empty_ashby_tenant('openevidence', 'OpenEvidence')
     doc = BeautifulSoup(get('https://freshroles.io/companies/openevidence', html=True), 'html.parser')
     text = doc.get_text(' ', strip=True)
-    match = re.search(r"OpenEvidence's own career site\s+·\s+last checked ([A-Z][a-z]{2} \d{1,2}, \d{4})", text)
+    match = re.search(r"OpenEvidence's (?:own career site|careers site on Ashby)"
+                      r"\s+·\s+last checked ([A-Z][a-z]{2} \d{1,2}, \d{4})", text)
     if 'OpenEvidence has no open roles on its career site right now.' not in text or not match:
         raise ValueError('no independent confirmation for OpenEvidence')
     day = datetime.strptime(match[1], '%b %d, %Y').replace(tzinfo=timezone.utc)

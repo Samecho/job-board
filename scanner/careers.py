@@ -253,6 +253,37 @@ def bamboo(get, key):
     return unique(rows, data['meta']['totalCount'])
 
 
+def mathworks(get, key):
+    base = 'https://www.mathworks.com/company/jobs/opportunities/'
+    url = base + 'search?job_type_id%5B%5D=1755&location%5B%5D=0'
+    jobs = {}
+    total = None
+    for page in range(1, 51):
+        doc = BeautifulSoup(get(url if page == 1 else url + f'&page={page}', html=True), 'html.parser')
+        facet = doc.select_one('#remove_job_facet_1755')
+        if (not facet or 'Internships' not in facet.get_text()
+                or not doc.select_one('.loc_filter option[selected][value="0"]')):
+            raise Incomplete('MathWorks internship filters not applied', jobs.values())
+        count = int(facet.select_one('.refine_category_count').get_text(strip=True))
+        if total is not None and total != count:
+            raise Incomplete('MathWorks total changed', jobs.values())
+        total = count
+        before = len(jobs)
+        for card in doc.select('.search_result_desc'):
+            link = card.select_one('.search_title a[href]')
+            detail = urljoin(base, link['href']).split('?')[0]
+            uid = detail.removeprefix(base).split('-')[0]
+            if not detail.startswith(base) or not uid.isdigit():
+                raise Incomplete('invalid MathWorks listing', jobs.values())
+            loc = card.select_one('.additional_field span')
+            jobs[uid] = Job(uid, link.get_text(strip=True), loc.get_text(strip=True) if loc else '', detail)
+        if len(jobs) == total:
+            return list(jobs.values())
+        if len(jobs) == before or len(jobs) > total:
+            break
+    raise Incomplete('MathWorks count mismatch', jobs.values())
+
+
 def cds(get, key):
     if key == 'cse':
         base = 'https://careers.cse-cst.gc.ca/en/careers-carrieres/students-etudiants/opportunities/'
@@ -314,6 +345,6 @@ def nasa(get, key):
 
 
 ADAPTERS = {'avature': avature, 'directory': directory, 'talentbrew': talentbrew, 'bamboo': bamboo,
-            'nasa': nasa,
+            'nasa': nasa, 'mathworks': mathworks,
             'render': rendered, 'dover': helicone, 'kuaishou': kuaishou,
             'embedded': embedded, 'cds': cds, 'phenom': phenom, 'ssi': ssi, 'wolfram': wolfram}
