@@ -330,6 +330,14 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(results[board]['fallbackFor'], board)
         self.assertEqual(results[board]['mirrorAsOf'], DAY)
 
+    def test_dwave_blocked_feed_falls_back_to_verified_tenant(self):
+        results = {'site:dwave': dict(count=0, jobs=[], error='HTTP 403')}
+        with patch('scan.scan_board', return_value=dict(source='mirror:dwave', count=23, jobs=[],
+                                                        mirrorAsOf=DAY, error=None)) as fallback:
+            retry_failures(results, 2)
+        fallback.assert_called_once_with('mirror:dwave')
+        self.assertEqual(results['site:dwave']['fallbackReason'], 'HTTP 403')
+
     def test_qualcomm_backup_needs_verified_nonempty_rows(self):
         board = 'eightfold:qualcomm'
         original = dict(count=0, jobs=[], error='HTTP 429', retryAt=float('inf'))

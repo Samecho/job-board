@@ -106,8 +106,8 @@ def retry_failures(results, workers):
             complete = not new['error'] and (new['count'] or new.get('confirmedEmpty'))
             if complete or new['count'] >= results[b]['count']:
                 results[b] = new
-    for employer in ('microsoft', 'qualcomm'):
-        board = 'eightfold:' + employer
+    for board, employer in [('eightfold:microsoft', 'microsoft'), ('eightfold:qualcomm', 'qualcomm'),
+                            ('site:dwave', 'dwave')]:
         direct = results.get(board)
         if direct and (direct['error'] or not direct['count']):
             backup = scan_board('mirror:' + employer)

@@ -48,6 +48,7 @@ SOURCES = {
                  'jobs.dayforcehcm.com/fr-CA/mydayforce/alljobs/jobs/'),
     'mediatek': ('beisen', 'MediaTek', 'mediatek.zhiye.com/portal/'),
     'rippling': ('rippling', 'Rippling', 'ats.rippling.com/rippling/'),
+    'dwave': ('rippling', 'D-Wave Quantum', 'ats.rippling.com/d-wave-quantum/jobs/'),
     'anaconda': ('rippling', 'Anaconda', 'ats.rippling.com/anaconda/'),
 }
 _locks = {config[0]: Lock() for config in SOURCES.values()}
