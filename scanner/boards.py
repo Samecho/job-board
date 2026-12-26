@@ -42,6 +42,13 @@ def ashby(get, key):
     if key == 'superhuman':
         key = 'superhuman%20platform%20inc'
     data = get(f'https://api.ashbyhq.com/posting-api/job-board/{key}')
+    if key == 'character' and not data['jobs']:
+        html = get('https://jobs.ashbyhq.com/character', html=True)
+        state = json.JSONDecoder().raw_decode(html.split('window.__appData = ', 1)[1])[0]
+        if (data.get('apiVersion') != '1' or data['jobs'] != []
+                or state['organization']['name'] != 'Character.AI'
+                or state['jobBoard']['jobPostings'] != []):
+            raise ValueError('unconfirmed Character.AI board')
     if key == 'openevidence' and not any(j.get('isListed', True) for j in data['jobs']):
         if data['jobs'] != [] or data.get('apiVersion') != '1':
             raise ValueError('unconfirmed OpenEvidence response')
@@ -340,12 +347,60 @@ def successfactors(get, key):
     return paged(page, 25)
 
 
+def sap_pages(fetch):
+    # SAP reorders tied hits. Try alternate page boundaries, but require
+    # one stable reported total and exactly that many distinct requisitions.
+    rows = {}
+    total = None
+    for size in (50, 25, 10):
+        for offset in range(0, 600 * size, size):
+            count, batch = fetch(offset, size)
+            if total is None:
+                total = count
+            if count != total:
+                raise Incomplete('SAP total changed', rows.values())
+            rows.update((job.id, job) for job in batch)
+            if len(rows) > total:
+                raise Incomplete('SAP inconsistent results', rows.values())
+            if offset + size >= total:
+                if len(rows) == total:
+                    return list(rows.values())
+                break
+            if not batch:
+                break
+    raise Incomplete('SAP overlapping pages', rows.values())
+
+
+def dwave_api(get):
+    entries = get('https://ats.rippling.com/api/v1/board/d-wave-quantum/jobs')
+    jobs = {}
+    locations = {}
+    for row in entries:
+        uid = row['uuid']
+        url = 'https://ats.rippling.com/d-wave-quantum/jobs/' + uid
+        if row['url'] != url or (uid in jobs and jobs[uid].title != row['name']):
+            raise ValueError('unexpected D-Wave listing')
+        labels = locations.setdefault(uid, [])
+        label = row['workLocation']['label']
+        if label not in labels:
+            labels.append(label)
+        jobs[uid] = Job(uid, row['name'], ' / '.join(labels), url)
+    return list(jobs.values())
+
+
 def site(get, key):
+    if key == 'dwave':
+        try:
+            jobs = dwave_api(get)
+            if jobs:
+                return jobs
+        except (ValueError, KeyError, TypeError, OSError):
+            pass  # The HTML board exposes a separate, count-checked feed.
     url = {
         'ea': 'https://jobs.ea.com/en_US/careers/SearchJobs/Intern',
         'netapp': 'https://careers.netapp.com/category/internships-jobs/27600/8608640/1',
         'arm': 'https://careers.arm.com/search-jobs/intern/33099/1',
-        'sap': 'https://jobs.sap.com/en/jobs/?search=intern&pageSize=50',
+        'sap': 'https://jobs.sap.com/en/jobs/?search=intern',
         'riot': 'https://www.riotgames.com/en/work-with-us/jobs',
         'dwave': 'https://ats.rippling.com/d-wave-quantum?page=0&pageSize=100',
         'whatnot': 'https://www.whatnot.com/careers/discover',
@@ -355,8 +410,10 @@ def site(get, key):
     }[key]
     def page(offset, size):
         suffix = {'ea': f'/?jobRecordsPerPage=20&jobOffset={offset}',
-                  'sap': f'&page={offset // size + 1}', 'arm': f'?p={offset // size + 1}'}
+                  'arm': f'?p={offset // size + 1}'}
         request_url = url + (suffix.get(key, '') if offset else '')
+        if key == 'sap':
+            request_url += f'&pageSize={size}' + (f'&page={offset // size + 1}' if offset else '')
         doc = BeautifulSoup(get(request_url, html=True), 'html.parser')
         text = doc.get_text(' ', strip=True)
         rows = {}
@@ -393,8 +450,10 @@ def site(get, key):
             if len(rows) != total:
                 raise Incomplete('NetApp additional pages', rows.values())
         return total, list(rows.values())
-    if key in ('netapp', 'ea', 'sap', 'arm'):
-        return paged(page, {'sap': 50, 'arm': 15}.get(key, 20))
+    if key == 'sap':
+        return sap_pages(page)
+    if key in ('netapp', 'ea', 'arm'):
+        return paged(page, 15 if key == 'arm' else 20)
     doc = BeautifulSoup(get(url, html=True), 'html.parser')
     if key == 'terminal':
         # This board also hosts partner jobs. Attribute only Terminal's own positions.

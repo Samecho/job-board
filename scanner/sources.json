@@ -272,7 +272,7 @@
   "425": {"name": "Decagon", "boards": ["ashby:decagon"]},
   "426": {"name": "Abridge", "boards": ["ashby:Abridge"]},
   "427": {"name": "Poolside", "boards": ["ashby:poolside"]},
-  "428": {"name": "Magic", "boards": ["ashby:magic.dev"]},
+  "428": {"name": "Magic", "boards": ["ashby:longrun"], "evidence": "https://longrun.com/careers"},
   "429": {"name": "OpenRouter", "boards": ["ashby:openrouter"]},
   "430": {"name": "Weights & Biases", "boards": ["gh:coreweave"], "via": "CoreWeave", "match": "Weights (?:&|and) Biases|W&B|wandb", "evidence": "https://wandb.ai/site/careers/"},
   "431": {"name": "Anaconda", "boards": ["mirror:anaconda"]},

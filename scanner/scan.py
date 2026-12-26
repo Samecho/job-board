@@ -71,7 +71,7 @@ def scan_board(board, url=None):
         retry_at = retry_after(exc)
     return {'source': board, 'count': len(jobs), 'error': error,
             'mirrorAsOf': mirror_time, 'retryAt': retry_at,
-            'confirmedEmpty': (board.startswith('cds:') or board in ('lever:spotify', 'nasa:pathways')
+            'confirmedEmpty': (board.startswith('cds:') or board in ('lever:spotify', 'nasa:pathways', 'ashby:character')
                               or (board == 'ashby:openevidence' and bool(mirror_time))
                                or board.removeprefix('gh:') in EMPTY_CAMPUS)
                               and not error and not jobs,

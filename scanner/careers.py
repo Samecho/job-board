@@ -11,7 +11,7 @@ from common import Job, Incomplete, paged, unique
 
 
 def rendered(get, key):
-    if key not in ('xanadu', 'zhipu', 'alibaba'):
+    if key not in ('xanadu', 'zhipu', 'alibaba', 'cse'):
         raise ValueError('unsupported rendered board')
     output = subprocess.run(['node', str(Path(__file__).with_name('rendered.cjs')), key],
                             capture_output=True, timeout=420, check=True)
@@ -260,6 +260,8 @@ def cds(get, key):
         total = number(r'Showing \d+ to \d+ of (\d+) entries', doc)
         if not total and doc.select_one('#searchTable tbody .dataTables_empty'):
             return []
+        if total > len(doc.select('#searchTable tbody a[href]')):
+            return unique(rendered(get, 'cse'), total)
         return unique([Job(a['href'], a.get_text(' ', strip=True), '', urljoin(base, a['href']))
                        for a in doc.select('#searchTable tbody a[href]')], total)
     if key == 'cursor':

@@ -2,6 +2,21 @@
 const { chromium } = require('../frontend/node_modules/playwright-core');
 const assert = require('node:assert/strict');
 
+async function cse(page) {
+  await page.goto('https://careers.cse-cst.gc.ca/en/careers-carrieres/students-etudiants/opportunities/',
+                  {waitUntil:'domcontentloaded'});
+  const table = page.locator('astro-island:not([ssr]) #searchTable');
+  await table.waitFor();
+  await page.locator('select[name=searchTable_length]').selectOption('100');
+  await page.waitForFunction(() => {
+    const total = document.body.innerText.match(/Showing 1 to (\d+) of (\d+) entries/);
+    return total && total[1] === total[2];
+  });
+  return table.locator('tbody a[href]').evaluateAll(links => links.map(a => ({
+    id:a.getAttribute('href'), title:a.innerText.trim(), location:'', url:a.href
+  })));
+}
+
 async function xanadu(page) {
   const base = 'https://xanadu.careers.hibob.com';
   const feed = page.waitForResponse(base + '/api/job-ad');
@@ -84,7 +99,7 @@ async function alibaba(page) {
 }
 
 (async()=>{
-  const fn={xanadu,zhipu,alibaba}[process.argv[2]];
+  const fn={cse,xanadu,zhipu,alibaba}[process.argv[2]];
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try {
     const page=await browser.newPage({acceptDownloads:false,permissions:[]});

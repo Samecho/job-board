@@ -7,8 +7,8 @@ import unittest
 from unittest.mock import patch
 
 from boards import Incomplete, Job, paged, shopify, amazon, jibe, workday, workable, greenhouse, walmart_detail
-from boards import workday_campus_map, site, confirm_openevidence_empty
-from careers import nasa
+from boards import workday_campus_map, site, confirm_openevidence_empty, sap_pages, ashby, dwave_api
+from careers import nasa, cds
 from education import education_tags
 from scan import ROOT, STUDENT, catalog, scan_board, retry_failures, bulk_workday
 from mirrors import verify, fresh, SOURCES, workday_rows
@@ -22,6 +22,44 @@ ROW = {'id': '8170944', 'title': 'Software Engineer Intern', 'location': 'Toront
 
 
 class ScannerTests(unittest.TestCase):
+    def test_sap_recovers_only_exact_totals(self):
+        jobs = [Job(str(i), 'Intern', '', ROW['url']) for i in range(51)]
+        def fetch(offset, size):
+            if size == 50 and offset:
+                return 51, jobs[:1]
+            return 51, jobs[offset:offset+size]
+        self.assertEqual(sap_pages(fetch), jobs)
+        with self.assertRaises(Incomplete):
+            sap_pages(lambda offset, size: (51, jobs[:size]))
+        with self.assertRaises(Incomplete):
+            sap_pages(lambda offset, size: (51 if not offset else 52, jobs[:size]))
+
+    def test_cse_checks_rendered_total(self):
+        html = 'Showing 1 to 10 of 13 entries'
+        jobs = [Job(str(i), 'Student', '', ROW['url']) for i in range(13)]
+        with patch('careers.rendered', return_value=jobs) as render:
+            self.assertEqual(cds(lambda *a, **kw: html, 'cse'), jobs)
+            render.return_value = jobs[:10]
+            with self.assertRaises(Incomplete):
+                cds(lambda *a, **kw: html, 'cse')
+
+    def test_character_empty_requires_matching_public_board(self):
+        board = {'organization': {'name': 'Character.AI'}, 'jobBoard': {'jobPostings': []}}
+        def get(url, html=False):
+            return 'window.__appData = ' + json.dumps(board) + ';' if html else {'jobs': [], 'apiVersion': '1'}
+        self.assertEqual(ashby(get, 'character'), [])
+        board['jobBoard']['jobPostings'].append({})
+        with self.assertRaises(ValueError):
+            ashby(get, 'character')
+
+    def test_dwave_merges_locations_not_jobs(self):
+        rows = [dict(uuid='a', name='Intern', workLocation={'label': city},
+                     url='https://ats.rippling.com/d-wave-quantum/jobs/a') for city in ['Burnaby', 'Remote']]
+        self.assertEqual([j.location for j in dwave_api(lambda url: rows)], ['Burnaby / Remote'])
+        rows[0]['url'] = ROW['url']
+        with self.assertRaises(ValueError):
+            dwave_api(lambda url: rows)
+
     def test_degree_labels_distinguish_titles_and_all_supported_levels(self):
         for title in ['Student Researcher, BS/MS', 'Data Co-op (B.Sc. / M.Sc.)',
                       'Undergraduate or Master’s Internship', 'Stage au baccalauréat ou à la maîtrise']:

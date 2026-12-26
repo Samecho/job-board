@@ -105,10 +105,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify today's feed exists without scanning twice
+      - name: Verify the latest scan cycle without scanning twice
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           timestamp=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/snapshot.json?ref=job-data" | jq -er '.generatedAt')
-          test "${timestamp:0:10}" = "$(date -u +%F)" || { echo "::error::Missing daily internship snapshot"; exit 1; }
+          now=$(date -u +%s)
+          # Use the latest scheduled 21:47 UTC check, even when Actions queues it past midnight.
+          cycle=$(( (now - 21*3600 - 47*60) / 86400 * 86400 ))
+          generated=$(date -u -d "$timestamp" +%s)
+          if (( generated < cycle || generated > now + 300 || now - generated > 86400 )); then
+            echo "::error::Missing or invalid daily internship snapshot (latest: $timestamp)"
+            exit 1
+          fi
